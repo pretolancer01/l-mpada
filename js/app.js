@@ -60,6 +60,7 @@ async function boot() {
     window.addEventListener('lampada:synced', async (e) => { await loadState(); toast(`Sincronizado com o Drive: ${e.detail.novos} novos, ${e.detail.atualizados} atualizados`); if (/^#(inicio|esbocos)?$/.test(location.hash)) route(); });
   }).catch(() => {});
   store.askPersist();
+  setTimeout(() => import('./contador.js').then((c) => c.contar(S.settings.contador !== false)).catch(() => {}), 8000);
   $('#back').onclick = () => { history.length > 1 ? history.back() : (location.hash = $('#back').dataset.to); };
   window.addEventListener('hashchange', route);
   await route();

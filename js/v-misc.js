@@ -186,6 +186,8 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       Sem rede social, sem anúncios, sem rastreamento.</p>
       <p class="small muted">Versão ${esc(APP_VERSION)} · ${esc(fmtDate(APP_DATE))}</p>
       <p class="only-native" style="padding:0;border:0;background:none"><button class="btn sm" data-apkup>Procurar atualização do app</button></p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" data-contador ${S.settings.contador !== false ? 'checked' : ''}> Contador anônimo de uso</label>
+      <p class="small muted">Uma vez por dia, com internet, o app avisa só que foi aberto, o tipo de aparelho e a versão. Ajuda a saber quantos pastores usam a Lâmpada. Nunca envia nome, e-mail, esboços, notas ou buscas.</p>
       <button class="btn sm ghost" data-tour>Ver a apresentação de novo</button></article>
   </section>`;
 
@@ -232,6 +234,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       catch (err) { st.textContent = err.message === 'need-login' ? 'Toque de novo para entrar com o Google.' : 'Não foi possível: ' + err.message; }
       return;
     }
+    if (e.target.closest('[data-contador]')) { S.settings.contador = e.target.checked; saveSettings(); toast(e.target.checked ? 'Contador anônimo ligado' : 'Contador anônimo desligado'); return; }
     if (e.target.closest('[data-apkup]')) {
       const btn = e.target.closest('[data-apkup]'); btn.disabled = true; btn.textContent = 'Procurando…';
       try {
