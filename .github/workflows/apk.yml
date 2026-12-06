@@ -23,6 +23,7 @@ jobs:
       VERSION_NAME: '2.2'
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - run: echo "VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
@@ -58,7 +59,14 @@ jobs:
       - name: Publicar versão
         if: env.CHAVE != ''
         run: |
+          # "O que há de novo": linhas "- " das mensagens de commit desde a última versão (aparecem no app)
+          ANT=$(git tag -l 'android-v*' --sort=-v:refname | head -1)
+          {
+            echo "Baixe o **Lampada.apk** abaixo e abra no celular. Instala por cima da versão anterior, sem perder os esboços."
+            echo; echo "## O que há de novo"
+            git log --no-merges --pretty=%B ${ANT:+$ANT..}HEAD | grep -E '^- ' | head -12 || echo "- Melhorias e correções."
+          } > notas.md
+          cat notas.md
           gh release create "android-v$VERSION_NAME.$VERSION_CODE" dist/Lampada.apk --target "$GITHUB_SHA" --latest \
-            --title "Lâmpada para Android $VERSION_NAME ($VERSION_CODE)" \
-            --notes "Baixe o **Lampada.apk** abaixo e abra no celular. Instala por cima da versão anterior, sem perder os esboços. Funciona sem internet, com a IA local dentro do app."
+            --title "Lâmpada para Android $VERSION_NAME ($VERSION_CODE)" --notes-file notas.md
           gh release delete casca-android -y --cleanup-tag || true

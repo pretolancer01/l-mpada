@@ -374,3 +374,5 @@ input[type=color]{width:48px;height:40px;border:1px solid var(--line);border-rad
 .sg-exp{font-size:14.5px;line-height:1.5;color:var(--ink);display:grid;gap:6px}.sg-exp p{margin:0}.sg-exp b{font-weight:700}.sg-exp .o{font-family:'Noto Serif Hebrew','Gentium Plus',Georgia,serif}.sg-exp .ref{font-size:13px}
 
 .only-native{display:none}.native .only-native{display:block}.native #gdrive,.native .gchip{display:none!important}
+
+.novidades{margin:0 0 10px;padding-left:20px;display:grid;gap:6px;font-size:15px;line-height:1.45}

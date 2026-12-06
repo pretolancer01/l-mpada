@@ -14,7 +14,12 @@ export async function procurar({ forcar = false } = {}) {
   const codigo = +(/android-v[\d.]*\.(\d+)$/.exec(j.tag_name || '') || [])[1] || 0;
   const apk = (j.assets || []).find((a) => a.name === 'Lampada.apk');
   if (!apk || codigo <= info.codigo) return { nova: false, codigo: info.codigo };
-  return { nova: true, codigo, url: apk.browser_download_url, mb: Math.round(apk.size / 1e6), titulo: j.name || '' };
+  return { nova: true, codigo, url: apk.browser_download_url, mb: Math.round(apk.size / 1e6), titulo: j.name || '', notas: novidades(j.body) };
+}
+
+// Lista "O que há de novo": linhas da descrição da versão que começam com "- "
+export function novidades(body = '') {
+  return String(body).split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => l.slice(2).replace(/\*\*/g, '')).slice(0, 12);
 }
 
 export const baixar = (u) => { try { N.downloadUpdate(u.url, String(u.codigo)); return true; } catch { return false; } };

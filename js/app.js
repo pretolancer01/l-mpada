@@ -8,7 +8,7 @@ import * as vo from './v-outline.js';
 import * as vm from './v-misc.js';
 import * as sug from './suggest.js';
 import { setLang } from './i18n.js';
-import { $, $$, closeTopSheet, sheetOpen, toast } from './util.js';
+import { $, $$, closeTopSheet, sheetOpen, toast, openSheet, esc } from './util.js';
 
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
 
@@ -84,11 +84,21 @@ function registerSW() {
   }).catch(() => {});
 }
 
+export function mostrarNovidades(m, u) {
+  document.getElementById('updbar')?.remove();
+  const s = openSheet({ title: 'Atualização disponível', body: `<p class="small muted">${esc(u.titulo)} · ${u.mb} MB (use Wi-Fi)</p>
+    ${u.notas.length ? `<h4 style="margin:12px 0 6px">O que há de novo</h4><ul class="novidades">${u.notas.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <p class="small muted">Seus esboços, notas e ajustes continuam no app.</p>
+    <div class="row end"><button class="btn ghost" data-depois>Depois</button><button class="btn primary" data-baixar>Baixar e instalar</button></div>` });
+  s.el.querySelector('[data-depois]').onclick = () => s.close();
+  s.el.querySelector('[data-baixar]').onclick = () => { s.close(); if (m.baixar(u)) toast('Baixando a atualização… Quando terminar, toque em Instalar.', 6000); };
+}
+
 // APK: ao abrir (e ao voltar para o app), procura versão nova no GitHub
 function apkUpdates() {
   const run = (forcar) => import('./atualizar.js').then(async (m) => {
     const u = await m.procurar({ forcar }); if (!u?.nova) return;
-    updateBanner(() => { if (m.baixar(u)) toast('Baixando a atualização… Quando terminar, toque em Instalar.', 5000); }, `Nova versão do Lâmpada disponível (${u.mb} MB).`, 'Baixar e instalar');
+    updateBanner(() => mostrarNovidades(m, u), `Nova versão do Lâmpada disponível (${u.mb} MB).`, 'Ver novidades');
   }).catch(() => {});
   setTimeout(() => run(false), 6000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(false); });
