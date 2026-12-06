@@ -13,7 +13,7 @@ export async function render(view) {
     <div class="bar sticky">
       <button class="btn pick" data-a="pick" aria-label="Escolher livro e capítulo">${esc(bible.BOOKS[b].name)} ${c} ▾</button>
       <select class="inp vsel" aria-label="Versão">${bible.VERSIONS.map((v) => `<option value="${v.id}" ${v.id === ver ? 'selected' : ''}>${v.id}</option>`).join('')}</select>
-      <button class="icon" data-a="search" aria-label="Buscar">⌕</button>
+      <button class="icon" data-a="search" aria-label="Buscar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
       <button class="icon" data-a="lists" aria-label="Favoritos e histórico">★</button>
     </div>
     <div class="fontrow"><button class="icon sm" data-a="f-">A−</button><button class="icon sm" data-a="f+">A+</button><span class="muted small">${esc(bible.versionInfo(ver).name)}</span></div>

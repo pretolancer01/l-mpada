@@ -9,7 +9,7 @@
 // IMPORTANTE: só converta e publique textos de domínio público ou com licença que permita.
 // Textos licenciados (ACF, ARA, NTLH, NVI...) devem ser importados no app (Ajustes › Versões),
 // nunca colocados neste repositório. A pasta data/licensed/ está no .gitignore.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const ABBR = 'Gn Êx Lv Nm Dt Js Jz Rt 1Sm 2Sm 1Rs 2Rs 1Cr 2Cr Ed Ne Et Jó Sl Pv Ec Ct Is Jr Lm Ez Dn Os Jl Am Ob Jn Mq Na Hc Sf Ag Zc Ml Mt Mc Lc Jo At Rm 1Co 2Co Gl Ef Fp Cl 1Ts 2Ts 1Tm 2Tm Tt Fm Hb Tg 1Pe 2Pe 1Jo 2Jo 3Jo Jd Ap'.split(' ');
 const [, , input, id, name, license, out] = process.argv;
@@ -30,4 +30,8 @@ if (s119) for (let i = 0; i < s119.length; i += 8) s119[i] = s119[i].replace(/^[
 const verses = books.reduce((a, b) => a + b.c.reduce((x, ch) => x + ch.length, 0), 0);
 const dest = out || `data/bible/${id.toLowerCase()}.json`;
 writeFileSync(dest, JSON.stringify({ id, name: name || id, license: license || '', books }));
-console.log(`OK: ${dest} · ${books.length} livros · ${verses} versículos`);
+// Também um arquivo por livro (o leitor abre só o livro necessário: mais rápido no celular)
+const dir = dest.replace(/\.json$/, '');
+mkdirSync(dir, { recursive: true });
+books.forEach((b, i) => writeFileSync(`${dir}/${String(i + 1).padStart(2, '0')}.json`, JSON.stringify({ c: b.c })));
+console.log(`OK: ${dest} + ${dir}/01..66.json · ${books.length} livros · ${verses} versículos`);

@@ -7,9 +7,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export function debounce(fn, ms) {
-  let t;
-  const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
-  d.flush = (...a) => { clearTimeout(t); fn(...a); };
+  let t, pending = null;
+  const d = (...a) => { clearTimeout(t); pending = a; t = setTimeout(() => { const x = pending; pending = null; fn(...x); }, ms); };
+  d.flush = () => { clearTimeout(t); if (pending) { const x = pending; pending = null; fn(...x); } }; // só grava se houver mudança
   return d;
 }
 
@@ -41,6 +41,14 @@ export function toast(msg, ms = 2200) {
 // ---------- Janelas (popup / folha inferior) ----------
 // Guarda a posição de rolagem do conteúdo de fundo e devolve exatamente ao mesmo ponto ao fechar.
 const stack = [];
+// Botão "voltar" do Android fecha a janela aberta (e não sai da tela). Cada janela ganha uma entrada no histórico.
+let ignorePop = 0; const waiters = [];
+window.addEventListener('popstate', () => {
+  if (ignorePop > 0) { ignorePop--; if (!ignorePop) waiters.splice(0).forEach((r) => r()); return; }
+  const top = stack[stack.length - 1]; if (top) top({ fromPop: true });
+});
+// Espera o histórico assentar antes de navegar (evita corrida entre history.back() e a troca de tela)
+export const historySettled = () => new Promise((r) => (ignorePop > 0 ? waiters.push(r) : r()));
 export function openSheet({ title = '', body = '', cls = '', onClose, wide = false } = {}) {
   const scroller = $('#view');
   const saved = { top: scroller ? scroller.scrollTop : 0, focus: document.activeElement };
@@ -52,22 +60,24 @@ export function openSheet({ title = '', body = '', cls = '', onClose, wide = fal
       <div class="sheet-b"></div></div>`;
   const b = $('.sheet-b', wrap);
   if (typeof body === 'string') b.innerHTML = body; else b.append(body);
-  const close = () => {
+  try { history.pushState({ sheet: true }, ''); } catch {}
+  const close = (how = {}) => {
     if (!wrap.isConnected) return;
     wrap.remove();
+    if (!how.fromPop && !how.fromNav) { ignorePop++; history.back(); }
     const i = stack.indexOf(close); if (i >= 0) stack.splice(i, 1);
     if (scroller) scroller.scrollTop = saved.top;
     requestAnimationFrame(() => { if (scroller) scroller.scrollTop = saved.top; });
     onClose && onClose();
   };
-  $('.x', wrap).onclick = close;
+  $('.x', wrap).onclick = () => close();
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
   document.body.append(wrap);
   stack.push(close);
   requestAnimationFrame(() => wrap.classList.add('on'));
-  return { el: b, root: wrap, close };
+  return { el: b, root: wrap, close: () => close() };
 }
-export const closeTopSheet = () => { const c = stack[stack.length - 1]; if (c) { c(); return true; } return false; };
+export const closeTopSheet = (fromNav = false) => { const c = stack[stack.length - 1]; if (c) { c({ fromNav }); return true; } return false; };
 export const sheetOpen = () => stack.length > 0;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTopSheet(); });
 

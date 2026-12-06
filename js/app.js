@@ -5,7 +5,10 @@ import { S, loadState } from './ui.js';
 import * as vb from './v-bible.js';
 import * as vo from './v-outline.js';
 import * as vm from './v-misc.js';
-import { $, $$, closeTopSheet, sheetOpen } from './util.js';
+import * as sug from './suggest.js';
+import { $, $$, closeTopSheet, sheetOpen, toast } from './util.js';
+
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
 
 const ROUTES = {
   inicio: { title: 'Lâmpada', tab: 'inicio', run: vm.home },
@@ -19,7 +22,7 @@ const ROUTES = {
 
 let cleanup = null;
 async function route() {
-  while (sheetOpen()) closeTopSheet();
+  while (sheetOpen()) closeTopSheet(true);
   const raw = (location.hash || '#inicio').slice(1);
   const m = raw.match(/^(esboco|pulpito)-(.+)$/);
   const name = m ? m[1] : (ROUTES[raw] ? raw : 'inicio');
@@ -38,18 +41,46 @@ async function route() {
 }
 
 async function boot() {
-  const bar = $('#bootbar');
-  await loadState();
-  try {
-    await bible.init((got) => { bar.style.width = Math.min(100, (got / 3951021) * 100) + '%'; });
-  } catch (e) {
-    $('#boot').innerHTML = `<p>Não foi possível carregar a Bíblia (${e.message}). Verifique a conexão na primeira abertura.</p>`; return;
-  }
-  $('#boot').remove();
+  await Promise.all([loadState(), bible.init()]);
+  $('#boot')?.remove();
+  // A Bíblia completa (para busca e IA) é preparada só quando o aparelho estiver ocioso; a leitura usa um livro por vez
+  setTimeout(() => idle(() => sug.warmup()), 2000); // prepara busca e sugestões no processo paralelo
   store.askPersist();
   $('#back').onclick = () => { history.length > 1 ? history.back() : (location.hash = $('#back').dataset.to); };
   window.addEventListener('hashchange', route);
   route();
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) navigator.serviceWorker.register('sw.js').catch(() => {});
+  registerSW();
 }
 boot();
+
+// ---------- Atualizações (service worker) ----------
+function registerSW() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext || window.self !== window.top) return;
+  let wantReload = false; // só recarrega quando o usuário pediu a atualização (nunca no meio do uso)
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (wantReload) { wantReload = false; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const offer = (w) => updateBanner(() => { wantReload = true; w.postMessage('skipWaiting'); });
+    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+    });
+    // Procura versão nova ao voltar para o app (no máximo 1x por hora)
+    let last = Date.now();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 3600e3) { last = Date.now(); reg.update().catch(() => {}); } });
+  }).catch(() => {});
+}
+
+function updateBanner(apply) {
+  if (document.getElementById('updbar')) return;
+  const show = () => {
+    if (document.body.classList.contains('immersive')) return setTimeout(show, 5000); // não interrompe o Modo Púlpito
+    const bar = document.createElement('div');
+    bar.id = 'updbar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>Nova versão do Lâmpada disponível.</span><button class="btn sm primary">Atualizar</button><button class="icon sm" aria-label="Depois">✕</button>';
+    bar.querySelector('.primary').onclick = () => { bar.querySelector('.primary').textContent = 'Atualizando…'; window.dispatchEvent(new Event('lampada:flush')); setTimeout(apply, 150); };
+    bar.querySelector('.icon').onclick = () => bar.remove();
+    document.body.append(bar);
+  };
+  show();
+}

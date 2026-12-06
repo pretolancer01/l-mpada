@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as bible from './bible.js';
 import * as outline from './outline.js';
-import { $, esc, openSheet, toast, hhmm } from './util.js';
+import { $, esc, openSheet, toast, hhmm, historySettled } from './util.js';
 
 export const S = { settings: null, cats: [], favorites: [], history: [] };
 
@@ -18,7 +18,7 @@ export function applyTheme() {
   const t = S.settings.theme;
   if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
 }
-export const go = (hash) => { if (location.hash === '#' + hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
+export const go = (hash) => historySettled().then(() => { if (location.hash === '#' + hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; });
 
 // ---------- "Salvo agora" ----------
 let savedAt = null, tick = null;

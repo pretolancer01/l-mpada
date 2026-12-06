@@ -3,6 +3,9 @@
    PICTURE: o próprio texto (Bíblia/esboço) em tipografia de leitura grande.
    COLOUR/TYPE: papel branco e tinta quase preta; chama #e8590c; Literata para ler, Figtree para a interface.
    LAYOUT: mobile-first, barra inferior; tablet ganha trilho lateral e coluna de leitura de 760px. */
+/* Fontes embutidas (funcionam offline). SIL Open Font License: fonts/OFL-*.txt */
+@font-face{font-family:'Literata';src:url(../fonts/literata.woff2) format('woff2');font-weight:200 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Figtree';src:url(../fonts/figtree.woff2) format('woff2');font-weight:300 900;font-style:normal;font-display:swap}
 :root{color-scheme:light;
   --bg:#ffffff;--bg2:#f4f2ee;--line:#e3dfd8;--ink:#1c1a17;--mute:#6b665e;--accent:#c2410c;--ok:#2b8a3e;--danger:#c92a2a;
   --flame:#e8590c;--flame2:#ffd43b;
@@ -85,6 +88,9 @@ h3.sub{font:600 15px var(--sans);color:var(--mute);margin:22px 0 8px}
 .prog i{display:block;height:100%;background:var(--flame);border-radius:99px;width:0}
 #toast{position:fixed;left:50%;bottom:calc(var(--tabh) + var(--safe-b) + 20px);transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:100;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#updbar{position:fixed;left:12px;right:12px;top:calc(64px + var(--safe-t));z-index:60;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 6px 24px rgb(0 0 0 / .25);font-weight:600;font-size:14px}
+#updbar span{flex:1}#updbar .btn.primary{background:var(--flame);border-color:var(--flame);color:#fff}#updbar .icon{color:var(--bg)}
+@media (min-width:700px){#updbar{left:auto;width:420px}}
 body:has(.edbar) #toast{bottom:calc(var(--tabh) + var(--safe-b) + 84px)}
 body:has(.overlay) .pl-nav{display:none}
 pre{overflow-x:auto;background:var(--bg2);padding:10px;border-radius:8px}
@@ -150,8 +156,8 @@ mark[data-h].opt{background:transparent;box-shadow:inset 0 -.32em 0 var(--hc);co
 .days{list-style:none;padding:0;margin:10px 0}
 .day{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .day.today{background:color-mix(in srgb,var(--flame) 7%,transparent);border-radius:12px;padding:12px 8px}
-.daychk{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:20px;font-weight:700;color:#fff}
-.day.done .daychk{background:var(--ok);border-color:var(--ok)}
+.daychk{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:20px;font-weight:700;color:var(--line)}
+.day.done .daychk{background:var(--ok);border-color:var(--ok);color:#fff}
 .chs-i{display:inline-flex;align-items:center;gap:2px;margin:4px 4px 0 0}
 .tick{width:36px;height:40px;border:0;background:transparent;color:var(--mute);font-size:18px}
 
@@ -178,7 +184,9 @@ details.meta summary{min-height:44px;display:flex;align-items:center;font-size:1
 .fgrid{display:grid;gap:10px;padding-bottom:12px}
 @media (min-width:600px){.fgrid{grid-template-columns:1fr 1fr}}
 .link-banner{margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--bg2);font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.ed-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ed-actions{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin:12px 0}
+.ed-actions .accent{grid-column:1/-1;order:5}
+.ed-actions:not(:has(.accent)){grid-template-columns:1fr auto auto}
 .tip{font-size:14px;color:var(--mute);margin:12px 0}
 .tx{font:18px/1.6 var(--serif);min-height:1.6em;padding:6px 8px;border-radius:10px;outline:0;border:1px solid transparent;word-break:break-word}
 .tx:focus{border-color:var(--line);background:var(--bg2)}

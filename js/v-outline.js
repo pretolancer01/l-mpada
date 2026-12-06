@@ -86,7 +86,8 @@ export async function editor(view, id) {
       <textarea class="title-inp" rows="1" data-f="titulo" placeholder="Título da mensagem">${esc(o.titulo)}</textarea>
       <div class="base-row"><span class="lbl">Texto-base</span>
         <span class="ref big" data-base ${o.textoBase && bible.parseRef(o.textoBase) ? '' : 'hidden'}>${esc(o.textoBase)}</span>
-        <input class="inp base-inp" data-f="textoBase" value="${esc(o.textoBase)}" placeholder="Ex.: Tg 2:19" autocomplete="off"></div>
+        <button class="btn sm ghost base-edit" ${o.textoBase && bible.parseRef(o.textoBase) ? '' : 'hidden'} aria-label="Alterar texto-base">Alterar</button>
+        <input class="inp base-inp" data-f="textoBase" value="${esc(o.textoBase)}" placeholder="Ex.: Tg 2:19" autocomplete="off" enterkeyhint="done" ${o.textoBase && bible.parseRef(o.textoBase) ? 'hidden' : ''}></div>
       <p class="base-err small" hidden>Referência não reconhecida. Ex.: Tg 2:19, Jo 3:16-18, Sl 23.</p>
       <details class="meta"><summary>Data, igreja, tema, série e versão</summary>
         <div class="fgrid">
@@ -153,9 +154,14 @@ export async function editor(view, id) {
     const tx = e.target.closest('.tx'); if (tx) syncTx(tx);
   });
   view.addEventListener('change', (e) => {
-    if (e.target.dataset.f === 'textoBase') { const r = bible.parseRef(o.textoBase); if (r) { o.textoBase = bible.fmtRef(r); e.target.value = o.textoBase; baseChip.textContent = o.textoBase; touch(); } }
+    if (e.target.dataset.f === 'textoBase') { const r = bible.parseRef(o.textoBase); if (r) { o.textoBase = bible.fmtRef(r); e.target.value = o.textoBase; baseChip.textContent = o.textoBase; touch(); baseMode(true); } }
   });
   autoGrow($('.title-inp', view));
+  // Texto-base: com referência válida mostra só a sigla (toque abre o versículo) + "Alterar"
+  const baseInp = $('.base-inp', view), baseEdit = $('.base-edit', view);
+  const baseMode = (chipOnly) => { baseInp.hidden = chipOnly; baseEdit.hidden = !chipOnly; };
+  baseEdit.onclick = () => { baseMode(false); baseInp.focus(); baseInp.select(); };
+  baseInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); baseInp.blur(); } });
 
   const syncTx = (tx) => {
     const html = outline.sanitize(tx.innerHTML);
@@ -172,6 +178,12 @@ export async function editor(view, id) {
     if (tx && view.contains(tx)) sel = { range: r.cloneRange(), el: tx };
   };
   document.addEventListener('selectionchange', onSel);
+  // Celular pode encerrar o app em segundo plano: grava na hora ao sair da tela
+  const flushNow = () => doSave.flush();
+  const onHide = () => { if (document.visibilityState === 'hidden') flushNow(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', flushNow);
+  window.addEventListener('lampada:flush', flushNow);
 
   // ----- popups no editor -----
   bindPopups(view, () => o, {
@@ -259,7 +271,11 @@ export async function editor(view, id) {
     toast(`${sigla} inserido`);
   }
 
-  return () => { document.removeEventListener('selectionchange', onSel); doSave.flush(); clearSaveStatus(); };
+  return () => {
+    document.removeEventListener('selectionchange', onSel); document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', flushNow); window.removeEventListener('lampada:flush', flushNow);
+    doSave.flush(); clearSaveStatus();
+  };
 }
 
 const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };

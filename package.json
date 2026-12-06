@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "npx --yes serve -l 8080 .",
-    "build-index": "node scripts/build-index.mjs data/bible/blivre.json"
+    "build-index": "node scripts/build-index.mjs data/bible/blivre.json",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "@huggingface/transformers": "3.5.1"

@@ -7,6 +7,7 @@ import * as sug from './suggest.js';
 import { S, go, saveSettings, applyTheme } from './ui.js';
 import { newOutline } from './v-outline.js';
 import { $, esc, toast, fmtDate, todayISO, ask, openSheet, copyText } from './util.js';
+import { APP_VERSION, APP_DATE } from './version.js';
 
 // =====================================================================
 // Início
@@ -54,7 +55,7 @@ export async function readingPlan(view) {
   const dayHtml = (d, i) => {
     const dd = plan.dayDone(ps, d);
     return `<li class="day ${dd ? 'done' : ''} ${i === ti ? 'today' : ''}" id="dia-${d.dia}">
-      <button class="daychk" data-day="${i}" aria-label="Marcar dia ${d.dia} como concluído">${dd ? '✓' : ''}</button>
+      <button class="daychk" data-day="${i}" aria-label="Marcar dia ${d.dia} como concluído">✓</button>
       <div><b>Dia ${d.dia}${i === ti ? ' · hoje' : ''}</b>
       <div class="row wrap">${d.capitulos.map((x) => `<span class="chs-i"><button class="chip-ch ${ps.done[plan.key(x)] ? 'done' : ''}" data-read="${x.b}.${x.c}">${esc(bible.BOOKS[x.b].abbr)} ${x.c}</button><button class="tick" data-tick="${x.b}.${x.c}" aria-label="Marcar capítulo">${ps.done[plan.key(x)] ? '✓' : '○'}</button></span>`).join('')}</div></div></li>`;
   };
@@ -116,7 +117,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       <div class="row wrap"><button class="btn sm" data-cadd>＋ Categoria</button><button class="btn sm ghost" data-creset>Restaurar sugestão inicial</button></div></article>
 
     <article class="card"><h3>IA local · Sugerir versículo</h3>
-      <p class="small">Entende o sentido da frase usando um modelo pequeno de <i>embeddings</i> (${esc(sug.MODEL.id)}) que roda no navegador, comparando com um índice dos ${sug.verseCount().toLocaleString('pt-BR')} versículos guardado no aparelho. Depois da primeira carga, funciona offline. Se o modelo falhar, usa palavras-chave e temas.</p>
+      <p class="small">Entende o sentido da frase usando um modelo pequeno de <i>embeddings</i> (${esc(sug.MODEL.id)}) que roda no navegador, comparando com um índice dos 31.102 versículos guardado no aparelho. Depois da primeira carga, funciona offline. Se o modelo falhar, usa palavras-chave e temas.</p>
       <label class="check"><input type="checkbox" data-sem ${ai.semantic ? 'checked' : ''}> Usar modelo local de sentido (recomendado)</label>
       <p class="small muted" data-semst>Índice no aparelho: ${dev?.done ? 'pronto' : dev ? `parcial (${dev.upto}/${dev.count})` : 'não gerado'} · arquivo do repositório: verificando…</p>
       <div class="row wrap"><button class="btn sm" data-test>Testar modelo</button><button class="btn sm ghost" data-build>${dev && !dev.done ? 'Continuar' : 'Gerar'} índice neste aparelho</button></div>
@@ -136,7 +137,8 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
 
     <article class="card"><h3>Sobre</h3>
       <p class="small"><b>Lâmpada</b> · “Lâmpada para os meus pés é a tua palavra” (Sl 119:105).<br>Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, licença Creative Commons Atribuição 4.0 Brasil.<br>Almeida Revista e Corrigida 1911, domínio público; ortografia atualizada por RomuloCSR (CC0).<br>
-      Sem rede social, sem anúncios, sem rastreamento.</p></article>
+      Sem rede social, sem anúncios, sem rastreamento.</p>
+      <p class="small muted">Versão ${esc(APP_VERSION)} · ${esc(fmtDate(APP_DATE))}</p></article>
   </section>`;
 
   fetch(sug.MODEL.indexMeta).then((r) => r.ok).catch(() => false).then((ok) => { const el = $('[data-semst]', view); if (el) el.textContent = el.textContent.replace('verificando…', ok ? 'encontrado' : 'não encontrado'); });
@@ -153,15 +155,17 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
     if (e.target.closest('[data-cadd]')) { S.cats.push({ id: 'c' + Date.now().toString(36), nome: 'Nova categoria', cor: '#ffc078' }); await outline.saveCategories(S.cats); return settings(view); }
     if (e.target.closest('[data-creset]')) { S.cats = structuredClone(outline.DEFAULT_CATEGORIES); await outline.saveCategories(S.cats); return settings(view); }
     if (e.target.closest('[data-test]')) {
-      const st = $('[data-buildst]', view); sug.resetSemantic(); st.textContent = 'Testando…';
-      const ok = await sug.ensureSemantic((m) => (st.textContent = m));
-      st.textContent = ok ? 'Modelo local funcionando. ✓' : 'Modelo local indisponível: ' + sug.semError() + ' A busca por palavras-chave continua funcionando.';
+      const st = $('[data-buildst]', view); st.textContent = 'Testando…';
+      try {
+        const r = await sug.testModel((m) => (st.textContent = m));
+        st.textContent = r.ok ? `Modelo local funcionando ✓ (índice do ${r.from === 'aparelho' ? 'aparelho' : 'app'}). Já funciona offline.` : 'Modelo local indisponível: ' + r.err + ' A busca por palavras-chave continua funcionando.';
+      } catch (err) { st.textContent = 'Não foi possível testar: ' + err.message; }
     }
     if (e.target.closest('[data-build]')) {
       const st = $('[data-buildst]', view);
-      if (!(await ask('Gerar o índice neste aparelho baixa o modelo (~120 MB) e pode levar de 10 a 40 minutos. Deixe a tela acesa. O progresso é salvo e pode continuar depois.', { ok: 'Começar' }))) return;
-      let stop = false; const b = e.target.closest('[data-build]'); b.textContent = 'Parar'; b.onclick = () => { stop = true; };
-      try { const done = await sug.buildDeviceIndex((m) => (st.textContent = m), () => stop); st.textContent = done ? 'Índice pronto. ✓' : 'Pausado. Toque em Continuar depois.'; }
+      if (!(await ask('Gerar o índice neste aparelho baixa o modelo (~120 MB) e pode levar de 10 a 40 minutos. O progresso é salvo e pode continuar depois. (O app já vem com um índice pronto: só faça isso se o “Testar modelo” disser que o índice não foi encontrado.)', { ok: 'Começar' }))) return;
+      const b = e.target.closest('[data-build]'); b.textContent = 'Parar'; b.removeAttribute('data-build'); b.onclick = () => sug.stopBuild();
+      try { const done = await sug.buildDeviceIndex((m) => (st.textContent = m)); st.textContent = done ? 'Índice pronto ✓' : 'Pausado. Toque em Continuar depois.'; }
       catch (err) { st.textContent = 'Não foi possível: ' + err.message; }
     }
     if (e.target.closest('[data-exp]')) {
@@ -186,7 +190,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
     }
     if (d.cc !== undefined) { S.cats[+d.cc].cor = e.target.value; await outline.saveCategories(S.cats); }
     if (d.cn !== undefined) { S.cats[+d.cn].nome = e.target.value || 'Sem nome'; await outline.saveCategories(S.cats); }
-    if (d.sem !== undefined) { ai.semantic = e.target.checked; sug.resetSemantic(); await saveAi(); }
+    if (d.sem !== undefined) { ai.semantic = e.target.checked; await saveAi(); sug.resetSemantic(); }
     if (d.cloud !== undefined) {
       if (e.target.checked && !(await ask('Ao ligar, você poderá escolher enviar a frase digitada para um serviço de IA externo. O esboço nunca é enviado. Ligar?', { ok: 'Ligar' }))) { e.target.checked = false; return; }
       ai.cloud = e.target.checked; await saveAi(); settings(view);

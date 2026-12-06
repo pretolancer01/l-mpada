@@ -80,20 +80,53 @@ npm start              # abre em http://localhost:8080
 
 No GitHub Pages funcionam o PDF (impressão do sistema), a IA local e o salvamento permanente no aparelho. O plano gratuito do GitHub exige repositório **público** para o Pages. Os esboços continuam privados, porque ficam só no aparelho.
 
+## Desempenho e offline
+
+Medido num celular virtual (Pixel 7, CPU 4× mais lenta e 4G lento de 1,6 Mbps):
+
+| | Antes | Agora |
+|---|---|---|
+| 1ª abertura (tela inicial) | 8,4 s | 1,4 s |
+| Aberturas seguintes | 2,7 s | 0,2 s |
+| Sem internet | não abria | 0,2 s (todas as telas e a busca) |
+| Travamentos da tela | 1,8 s | nenhum |
+
+Como:
+- **Um livro por vez.** O leitor abre só o arquivo do livro (`data/bible/<versao>/NN.json`), sem esperar a Bíblia inteira.
+- **Processo paralelo** (`js/engine.js`, Web Worker). Busca por palavra, temas, índice semântico e modelo de IA rodam fora da tela, então a interface nunca trava.
+- **Service worker** (`sw.js`):
+  - o app abre do cache na hora;
+  - a Bíblia Livre fica guardada para uso offline;
+  - a ARC 1911, o índice e a biblioteca de IA entram no cache no primeiro uso;
+  - as atualizações chegam como versão fechada, com o aviso **“Nova versão disponível · Atualizar”**, e nunca no meio do uso.
+- **Fontes embutidas** (Literata e Figtree, SIL OFL): sem depender do Google Fonts e funcionando offline.
+- **Salvamento à prova de celular:** o esboço é gravado na hora quando o app vai para segundo plano.
+- **Botão voltar do Android** fecha a janela aberta (versículo, destaque, sugestão) sem sair do esboço.
+
+### Publicar uma nova versão
+```bash
+npm run release   # calcula a versão (hash dos arquivos) e grava em sw.js e js/version.js
+git commit -am "…" && git push
+```
+Os celulares recebem o aviso de atualização na próxima vez que abrirem o app.
+
 ## Estrutura
 
 ```
 index.html  css/app.css  sw.js  manifest.webmanifest  icons/
-js/app.js        rotas (#inicio, #biblia, #plano, #esbocos, #esboco-ID, #pulpito-ID, #ajustes)
+js/app.js        rotas (#inicio, #biblia, #plano, #esbocos, #esboco-ID, #pulpito-ID, #ajustes), atualizações
+js/engine.js     processo paralelo: Bíblia completa, busca, temas, IA local (Web Worker)
+js/text.js       livros, referências e normalização (sem tela; usado pela interface e pelo worker)
 js/store.js      IndexedDB (tudo local) + backup
 js/bible.js      versões, referências (parse/format), leitura, busca
 js/outline.js    modelo de esboço, destaques, referências, conversão estudo → púlpito
-js/suggest.js    sugestão de versículo: embeddings locais + reserva BM25 + nuvem opcional
+js/suggest.js    sugestão de versículo (cliente do worker) + nuvem opcional
 js/themes.js     temas pastorais e versículos clássicos
 js/pdf.js        exportação PDF (limpo/completo)
 js/ui.js         popups (versículo, destaque), favoritos, histórico, “Salvo agora”
 js/v-*.js        telas
-data/bible/      textos livres no formato do app
+data/bible/      textos livres: arquivo completo + um arquivo por livro
+fonts/           Literata e Figtree (SIL Open Font License)
 data/index/      índice semântico gerado pelo script
 scripts/         convert-bible.mjs, build-index.mjs
 ```
