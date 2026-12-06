@@ -15,7 +15,7 @@ Uso:
 A chave privada NUNCA vai para o repositório (no GitHub ela fica no segredo LAMPADA_CHAVE_PEM).
 Sem --chave, usa uma chave temporária só para teste (não serve para atualizar o app depois).
 """
-import argparse, datetime, hashlib, struct, sys, zipfile, zlib
+import argparse, datetime, hashlib, io, os, struct, sys, zipfile, zlib
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -41,6 +41,45 @@ def arquivos_www(transformers, modelo):
     for n in MODELO:
         itens.append(('assets/www/models/Xenova/multilingual-e5-small/' + n, (Path(modelo) / n).read_bytes()))
     return itens
+
+
+# ---------- Versões licenciadas (ex.: ACF, com autorização da SBTB) ----------
+# Ficam no repositório só CIFRADAS (AES-256-GCM), com chave derivada da chave de assinatura.
+# Sem a chave, ninguém lê o texto; o APK oficial inclui a versão decifrada.
+CIFRADO = RAIZ / 'assinatura/textos-licenciados.enc'
+LICENCIADAS = RAIZ / 'data/licensed'
+
+
+def chave_textos(chave):
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    der = chave.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=b'lampada', info=b'textos-licenciados-v1').derive(der)
+
+
+def cifrar_licenciadas(chave):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(x for x in LICENCIADAS.rglob('*') if x.is_file()):
+            z.write(f, f.relative_to(RAIZ).as_posix())
+    nonce = os.urandom(12)
+    CIFRADO.write_bytes(b'LMPD1' + nonce + AESGCM(chave_textos(chave)).encrypt(nonce, buf.getvalue(), b'lampada'))
+    print(f'Textos licenciados cifrados em {CIFRADO.relative_to(RAIZ)} ({CIFRADO.stat().st_size / 1e6:.1f} MB)')
+
+
+def licenciadas_decifradas(chave):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    if not CIFRADO.exists():
+        return []
+    d = CIFRADO.read_bytes()
+    try:
+        dados = AESGCM(chave_textos(chave)).decrypt(d[5:17], d[17:], b'lampada')
+    except Exception:
+        print('AVISO: esta chave não abre os textos licenciados; o APK sai sem eles.')
+        return []
+    with zipfile.ZipFile(io.BytesIO(dados)) as z:
+        return [('assets/www/' + n, z.read(n)) for n in z.namelist()]
 
 
 def montar_zip(itens):
@@ -116,9 +155,10 @@ def nova_chave(nome='Lâmpada'):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--casca', required=True, help='APK sem assinatura gerado pelo Gradle (android/)')
-    ap.add_argument('--transformers', required=True, help='pasta dist de @huggingface/transformers 3.5.1')
-    ap.add_argument('--modelo', required=True, help='pasta do modelo Xenova/multilingual-e5-small')
+    ap.add_argument('--cifrar-licenciadas', action='store_true', help='cifra data/licensed/ em assinatura/textos-licenciados.enc (precisa de --chave) e sai')
+    ap.add_argument('--casca', help='APK sem assinatura gerado pelo Gradle (android/)')
+    ap.add_argument('--transformers', help='pasta dist de @huggingface/transformers 3.5.1')
+    ap.add_argument('--modelo', help='pasta do modelo Xenova/multilingual-e5-small')
     ap.add_argument('--chave', help='chave privada PEM (segredo LAMPADA_CHAVE_PEM)')
     ap.add_argument('--certificado', default=str(RAIZ / 'assinatura/certificado-lampada.der'))
     ap.add_argument('--saida', default='dist/Lampada.apk')
@@ -142,6 +182,14 @@ def main():
         print('AVISO: sem chave oficial; usando chave temporária (só para teste).')
         chave, cert, _ = nova_chave('Lâmpada (teste)')
 
+    if a.cifrar_licenciadas:
+        if not a.chave:
+            sys.exit('Use --chave para cifrar.')
+        cifrar_licenciadas(chave)
+        return
+    if not (a.casca and a.transformers and a.modelo):
+        sys.exit('Informe --casca, --transformers e --modelo.')
+
     itens = []
     with zipfile.ZipFile(a.casca) as z:
         for info in z.infolist():
@@ -153,6 +201,10 @@ def main():
     # AndroidManifest primeiro, como o Android espera de costume
     itens.sort(key=lambda x: x[0] != 'AndroidManifest.xml')
     itens += arquivos_www(a.transformers, a.modelo)
+    lic = licenciadas_decifradas(chave) if a.chave else []
+    itens += lic
+    if lic:
+        print(f'Versões licenciadas incluídas ({len(lic)} arquivos)')
     corpo, central, total = montar_zip(itens)
     partes = assinar(corpo, central, total, chave, cert)
     saida = Path(a.saida)

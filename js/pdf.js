@@ -57,7 +57,7 @@ export async function buildPrint(o, mode, cats) {
   }
   if (mode === 'meia') html = `<style>@page{size:A5;margin:10mm 11mm}</style>` + html.replace('<article class="pdoc">', '<article class="pdoc a5">');
   html += `<footer class="pfoot">${S_nome() ? esc(S_nome()) + ' · ' : ''}Lâmpada · ${mode === 'completo' ? 'versão completa' : mode === 'meia' ? 'meia folha' : 'versão limpa'}${o.tipo === 'pulpito' ? ' · esboço de púlpito' : ' · esboço de estudo'}<br>
-    <small>Textos bíblicos: Bíblia Livre (BLIVRE), CC BY 4.0 BR · Almeida Revista e Corrigida 1911, domínio público.</small></footer></article>`;
+    <small>Textos bíblicos: Bíblia Livre (BLIVRE), CC BY 4.0 BR · Almeida Revista e Corrigida 1911, domínio público.${o.versao === 'ACF' || /\bACF\b/.test(html) ? '<br>Almeida Corrigida Fiel (ACF) © 1994, 1995, 2007, 2011 Sociedade Bíblica Trinitariana do Brasil (SBTB). Todos os direitos reservados. Texto bíblico utilizado com autorização.' : ''}</small></footer></article>`;
   return html;
 }
 

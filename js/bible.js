@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { norm, BOOKS, CHAPTERS, chapterCount, parseRef, fmtRef, fullName, refKey } from './text.js';
 import * as engine from './engine-client.js';
+import { isNative } from './native.js';
 export { BOOKS, chapterCount, parseRef, fmtRef, fullName, refKey };
 
 // Ordem canônica protestante (66 livros)
@@ -32,6 +33,11 @@ const books = new Map();      // 'ID:b' -> Promise<{c}> — leitura: carrega só
 
 export async function init() {
   apiConf = (await store.get('versionApis')) || {};
+  // No APK podem vir versões licenciadas com autorização (data/licensed/index.json); nunca no site público
+  if (isNative) try {
+    const r = await fetch('data/licensed/index.json');
+    if (r.ok) for (const x of await r.json()) { const v = VERSIONS.find((y) => y.id === x.id); if (v) Object.assign(v, { kind: 'bundled', file: x.file, dir: x.dir, license: x.license }); }
+  } catch {}
 }
 
 // Baixa a versão em segundo plano; quem precisar do texto espera esta promessa

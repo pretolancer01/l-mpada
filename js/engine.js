@@ -17,11 +17,15 @@ const BUNDLED = {
   RV1909: new URL('../data/bible/rv1909.json', import.meta.url).href,
 };
 
+let licIdx = null;
+const licensedIndex = () => (licIdx ??= fetch(new URL('../data/licensed/index.json', import.meta.url)).then((r) => (r.ok ? r.json() : [])).catch(() => []));
+
 // ---------- Textos completos ----------
 const full = new Map();   // id -> Promise<{books}>
 function loadFull(id) {
   if (!full.has(id)) {
     const job = (async () => {
+      if (!BUNDLED[id] && NATIVE) { const x = (await licensedIndex()).find((y) => y.id === id); if (x) BUNDLED[id] = new URL('../' + x.file, import.meta.url).href; }
       if (BUNDLED[id]) { const r = await fetch(BUNDLED[id]); if (!r.ok) throw new Error('Bíblia indisponível'); return r.json(); }
       const d = await store.get('version:' + id);
       if (!d) throw new Error('Versão não instalada');

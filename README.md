@@ -134,6 +134,7 @@ O índice já está incluído. Só gere de novo se trocar o texto-base. Leva ~5 
 | Versão | Situação |
 |---|---|
 | **BLIVRE**: Bíblia Livre | Incluída. © Diego Santos, Mario Sérgio e Marco Teles, [CC BY 4.0 BR](http://creativecommons.org/licenses/by/4.0/br/). Fonte do JSON: [eversondeveloper/bibialivrejson](https://github.com/eversondeveloper/bibialivrejson). Adaptação: no Sl 119 foram removidos os títulos acrósticos (Alef, Bete…) colados no 1º versículo de cada estrofe. |
+| **ACF**: Almeida Corrigida Fiel | Incluída **só no app Android**, com autorização da Sociedade Bíblica Trinitariana do Brasil (SBTB). No repositório fica apenas cifrada (`assinatura/textos-licenciados.enc`, AES-256-GCM), e só o build oficial com a chave de assinatura a abre. Não aparece no site público. |
 | **ARC1911**: Almeida Revista e Corrigida 1911 | Incluída. Texto de 1911 em domínio público, com ortografia atualizada para o português do Brasil por [RomuloCSR/biblia-almeida-arc-1911-site](https://github.com/RomuloCSR/biblia-almeida-arc-1911-site) (CC0 1.0). Mesmo estilo da família Almeida usada nas igrejas. Permite **comparar versões** sem licença paga. |
 | **RV1909**: Reina-Valera 1909 (español) | Incluída. Domínio público (CC0), via [BibleAquifer/ReinaValera1909](https://github.com/BibleAquifer/ReinaValera1909). |
 | **ACF**: Almeida Corrigida Fiel | Direitos da SBTB. Não incluída. |

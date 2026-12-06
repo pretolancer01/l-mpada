@@ -127,7 +127,7 @@ export async function settings(view) {
 
     <article class="card"><h3>Versões bíblicas</h3>
       <p class="small">O Lâmpada traz duas versões livres: a <b>Bíblia Livre</b> e a <b>Almeida Revista e Corrigida 1911</b> (domínio público, ortografia atualizada). ACF, ARA, NTLH e NVI têm <b>direitos autorais</b>, por isso o app não traz esses textos. Para usá-las, importe um arquivo que você tenha licença para usar, ou conecte uma API autorizada. Esse conteúdo fica <b>só neste aparelho</b> e nunca vai para o repositório.</p>
-      ${bible.VERSIONS.map((v) => `<div class="ver"><div><b>${esc(v.id)}</b> · ${esc(v.name)}<br><small class="${statuses[v.id] === 'missing' ? 'muted' : 'okc'}">${stLabel[statuses[v.id]]}</small>
+      ${bible.VERSIONS.map((v) => `<div class="ver"><div><b>${esc(v.id)}</b> · ${esc(v.name)}<br><small class="${statuses[v.id] === 'missing' ? 'muted' : 'okc'}">${statuses[v.id] === 'ok' && /autoriza/.test(v.license || '') ? 'incluída (com autorização do detentor)' : stLabel[statuses[v.id]]}</small>
           ${v.kind === 'bundled' ? `<br><small class="muted">${esc(v.license)}</small>` : `<br><small class="muted">Direitos: ${esc(v.owner)}</small>`}</div>
         ${v.kind === 'licensed' ? `<div class="row wrap"><label class="btn sm">Importar arquivo<input type="file" accept=".json,application/json" data-imp="${v.id}" hidden></label>
           <button class="btn sm ghost" data-api="${v.id}">API</button>${statuses[v.id] !== 'missing' ? `<button class="btn sm ghost danger-t" data-rmv="${v.id}">Remover</button>` : ''}</div>` : ''}</div>`).join('')}
