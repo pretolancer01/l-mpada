@@ -43,6 +43,9 @@ async function route() {
 }
 
 async function boot() {
+  // Link de divulgação: ...#instalar abre o guia de instalação (ícone no iPhone, APK no Android)
+  const pediuInstalar = location.hash === '#instalar';
+  if (pediuInstalar) history.replaceState(null, '', location.pathname + '#inicio');
   await Promise.all([loadState(), bible.init()]);
   setLang(S.settings.lang || 'pt');
   document.documentElement.classList.toggle('native', isNative);
@@ -60,7 +63,12 @@ async function boot() {
   $('#back').onclick = () => { history.length > 1 ? history.back() : (location.hash = $('#back').dataset.to); };
   window.addEventListener('hashchange', route);
   await route();
-  import('./welcome.js').then((m) => m.maybeWelcome()).catch(() => {});
+  import('./instalar.js').then((m) => {
+    // iPhone/Android no navegador: primeiro o guia de instalação (o ícone guarda os dados à parte do navegador)
+    if (m.wanted({ forcar: pediuInstalar }) && (pediuInstalar || m.isIOS)) { m.mostrar(); if (m.isIOS || pediuInstalar) return; }
+    else if (m.wanted() && m.isAndroid) setTimeout(() => m.mostrar(), 20000);
+    import('./welcome.js').then((w) => w.maybeWelcome()).catch(() => {});
+  }).catch(() => import('./welcome.js').then((w) => w.maybeWelcome()));
   registerSW();
 }
 boot();

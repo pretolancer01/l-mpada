@@ -376,3 +376,11 @@ input[type=color]{width:48px;height:40px;border:1px solid var(--line);border-rad
 .only-native{display:none}.native .only-native{display:block}.native #gdrive,.native .gchip{display:none!important}
 
 .novidades{margin:0 0 10px;padding-left:20px;display:grid;gap:6px;font-size:15px;line-height:1.45}
+
+#instalar{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(70px + env(safe-area-inset-bottom))}
+.inst-card{background:var(--bg,#fff);color:var(--ink);border-radius:18px;padding:18px 18px 10px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.inst-card h3{margin:0 0 10px;font-size:19px}.inst-card p{margin:8px 0}
+.inst-passos{margin:0;padding-left:22px;display:grid;gap:10px;font-size:16px;line-height:1.45}
+.inst-seta{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:44px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5);animation:inst-pula 1s ease-in-out infinite}
+@keyframes inst-pula{50%{transform:translate(-50%,10px)}}
+@media (prefers-reduced-motion:reduce){.inst-seta{animation:none}}
