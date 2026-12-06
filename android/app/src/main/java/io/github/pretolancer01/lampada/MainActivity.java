@@ -3,8 +3,14 @@ package io.github.pretolancer01.lampada;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
 import android.content.ClipboardManager;
+import android.content.IntentFilter;
+import android.database.Cursor;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetManager;
@@ -50,14 +56,70 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> escolha;
 
-    // ---------- Atualização do app: abre o download do APK oficial no navegador ----------
-    void baixarAtualizacao(String url) {
-        if (!url.startsWith("https://github.com/pretolancer01/l-mpada/releases/")) return; // só do repositório oficial
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception e) {
-            Toast.makeText(this, "Nenhum navegador para baixar a atualização", Toast.LENGTH_LONG).show();
+    // ---------- Atualização do app (baixa o APK novo do GitHub e abre o instalador) ----------
+    private long baixando = -1;
+    private File apkNovo;
+    private String[] pendente; // {url, código} esperando a permissão de instalar
+    private final BroadcastReceiver fimDownload = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+            if (id != baixando) return;
+            baixando = -1;
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            boolean ok = false;
+            try (Cursor cur = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                if (cur != null && cur.moveToFirst())
+                    ok = cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL;
+            }
+            avisarJs(ok ? "instalar" : "erro");
+            if (ok) instalar();
+            else Toast.makeText(MainActivity.this, "Não foi possível baixar a atualização. Tente de novo com internet.", Toast.LENGTH_LONG).show();
         }
+    };
+
+    private void avisarJs(String estado) {
+        runOnUiThread(() -> web.evaluateJavascript("window.dispatchEvent(new CustomEvent('lampada:apk',{detail:'" + estado + "'}))", null));
+    }
+
+    private boolean podeInstalar() {
+        return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
+    }
+
+    void baixarAtualizacao(String url, String codigo) {
+        if (!url.startsWith("https://github.com/pretolancer01/l-mpada/releases/")) return; // só do repositório oficial
+        if (!podeInstalar()) {
+            pendente = new String[]{url, codigo};
+            Toast.makeText(this, "Permita que o Lâmpada instale atualizações e volte para o app.", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        if (baixando != -1) return;
+        String nome = "Lampada-" + codigo.replaceAll("[^0-9]", "") + ".apk";
+        apkNovo = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), nome);
+        if (apkNovo.exists()) apkNovo.delete();
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
+                .setTitle("Atualização do Lâmpada")
+                .setDescription("Baixando a versão " + codigo)
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, nome);
+        baixando = ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
+        avisarJs("baixando");
+    }
+
+    private void instalar() {
+        if (apkNovo == null || !apkNovo.exists()) return;
+        Uri u = FileProvider.getUriForFile(this, getPackageName() + ".arquivos", apkNovo);
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+    }
+
+    private void limparApksAntigos() {
+        File d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        File[] fs = d == null ? null : d.listFiles();
+        if (fs != null) for (File f : fs) if (f.getName().endsWith(".apk")) f.delete();
     }
 
     long codigoVersao() {
@@ -108,6 +170,11 @@ public class MainActivity extends Activity {
             }
         });
 
+        IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(fimDownload, f, Context.RECEIVER_EXPORTED);
+        else registerReceiver(fimDownload, f);
+        limparApksAntigos(); // o APK de atualização já instalado não ocupa espaço
+
         if (estado != null) web.restoreState(estado);
         else web.loadUrl(HOME);
     }
@@ -140,6 +207,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (pendente != null && podeInstalar()) { String[] p = pendente; pendente = null; baixarAtualizacao(p[0], p[1]); }
     }
 
     @Override
@@ -157,6 +225,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { unregisterReceiver(fimDownload); } catch (Exception ignored) { }
         if (web != null) {
             web.destroy();
         }
@@ -306,7 +375,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void downloadUpdate(String url, String codigo) {
-            runOnUiThread(() -> baixarAtualizacao(url));
+            runOnUiThread(() -> baixarAtualizacao(url, codigo));
         }
 
         @JavascriptInterface

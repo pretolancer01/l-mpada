@@ -9,7 +9,7 @@ const BOOKS_PT = ['Gênesis', 'Êxodo', 'Levítico', 'Números', 'Deuteronômio'
 const BOOK = new Map(BOOKS_PT.map((n, i) => [n, BOOKS_ES[i]]));
 
 const ES = {
-  'Procurar atualização do app': 'Buscar actualización de la app', 'Baixar atualização': 'Descargar actualización', 'Procurando…': 'Buscando…',
+  'Procurar atualização do app': 'Buscar actualización de la app', 'Baixar e instalar': 'Descargar e instalar', 'Procurando…': 'Buscando…',
   'Por que combina:': 'Por qué encaja:', 'Contexto:': 'Contexto:', 'No hebraico:': 'En hebreo:', 'No grego:': 'En griego:', '(sentido em inglês)': '(sentido en inglés)', 'Veja também:': 'Vea también:', 'Sua nota:': 'Su nota:', 'Copiar explicação': 'Copiar explicación', 'Montando as explicações…': 'Preparando las explicaciones…',
   // navegação e telas
   'Início': 'Inicio', 'Bíblia': 'Biblia', 'Plano': 'Plan', 'Esboços': 'Bosquejos', 'Ajustes': 'Ajustes', 'Lâmpada': 'Lámpara',

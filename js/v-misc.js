@@ -238,7 +238,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
         const m = await import('./atualizar.js'); const u = await m.procurar({ forcar: true });
         if (!u) toast('Sem internet agora. Tente de novo mais tarde.');
         else if (!u.nova) toast('Você já tem a versão mais recente ✓');
-        else if (await ask(`Nova versão disponível (${u.mb} MB). Baixar agora? Depois é só abrir o arquivo e tocar em Atualizar; seus esboços continuam no app.`, { ok: 'Baixar atualização' })) { m.baixar(u); toast('Abrindo o download no navegador. Quando terminar, toque no arquivo e em Atualizar.', 6000); }
+        else if (await ask(`Nova versão disponível (${u.mb} MB). Baixar e instalar agora? Seus esboços continuam no app.`, { ok: 'Baixar e instalar' })) { m.baixar(u); toast('Baixando… Quando terminar, toque em Instalar.', 5000); }
       } catch (err) { toast(err.message || 'Não foi possível procurar agora.'); }
       btn.disabled = false; btn.textContent = 'Procurar atualização do app'; return;
     }

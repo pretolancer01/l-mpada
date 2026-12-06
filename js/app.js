@@ -88,7 +88,7 @@ function registerSW() {
 function apkUpdates() {
   const run = (forcar) => import('./atualizar.js').then(async (m) => {
     const u = await m.procurar({ forcar }); if (!u?.nova) return;
-    updateBanner(() => { if (m.baixar(u)) toast('Abrindo o download no navegador. Quando terminar, toque no arquivo e em Atualizar.', 6000); }, `Nova versão do Lâmpada disponível (${u.mb} MB).`, 'Baixar atualização');
+    updateBanner(() => { if (m.baixar(u)) toast('Baixando a atualização… Quando terminar, toque em Instalar.', 5000); }, `Nova versão do Lâmpada disponível (${u.mb} MB).`, 'Baixar e instalar');
   }).catch(() => {});
   setTimeout(() => run(false), 6000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(false); });
