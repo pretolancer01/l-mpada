@@ -4,7 +4,7 @@
 import { isNative, appInfo } from './native.js';
 import { APP_VERSION } from './version.js';
 
-export const GOAT = ''; // nome escolhido no goatcounter.com (ex.: 'lampada'); vazio = contador desligado
+export const GOAT = 'pretolancer'; // nome escolhido no goatcounter.com (ex.: 'lampada'); vazio = contador desligado
 
 export function tipo() {
   if (isNative) return 'android-app';
