@@ -48,6 +48,12 @@ async function boot() {
   import('./outline.js').then((m) => m.purgeTrash()).catch(() => {});
   // A Bíblia completa (para busca e IA) é preparada só quando o aparelho estiver ocioso; a leitura usa um livro por vez
   setTimeout(() => idle(() => sug.warmup()), 2000); // prepara busca e sugestões no processo paralelo
+  // Google Drive: sincroniza ao abrir e depois de editar (se o pastor ativou e já entrou nesta sessão)
+  import('./gdrive.js').then((g) => {
+    g.autoSync(3000);
+    window.addEventListener('hashchange', () => g.autoSync());
+    window.addEventListener('lampada:synced', async (e) => { await loadState(); toast(`Sincronizado com o Drive: ${e.detail.novos} novos, ${e.detail.atualizados} atualizados`); if (/^#(inicio|esbocos)?$/.test(location.hash)) route(); });
+  }).catch(() => {});
   store.askPersist();
   $('#back').onclick = () => { history.length > 1 ? history.back() : (location.hash = $('#back').dataset.to); };
   window.addEventListener('hashchange', route);

@@ -54,7 +54,8 @@ export async function buildPrint(o, mode, cats) {
       }
     }
   }
-  html += `<footer class="pfoot">${S_nome() ? esc(S_nome()) + ' · ' : ''}Lâmpada · ${mode === 'completo' ? 'versão completa' : 'versão limpa'}${o.tipo === 'pulpito' ? ' · esboço de púlpito' : ' · esboço de estudo'}<br>
+  if (mode === 'meia') html = `<style>@page{size:A5;margin:10mm 11mm}</style>` + html.replace('<article class="pdoc">', '<article class="pdoc a5">');
+  html += `<footer class="pfoot">${S_nome() ? esc(S_nome()) + ' · ' : ''}Lâmpada · ${mode === 'completo' ? 'versão completa' : mode === 'meia' ? 'meia folha' : 'versão limpa'}${o.tipo === 'pulpito' ? ' · esboço de púlpito' : ' · esboço de estudo'}<br>
     <small>Textos bíblicos: Bíblia Livre (BLIVRE), CC BY 4.0 BR · Almeida Revista e Corrigida 1911, domínio público.</small></footer></article>`;
   return html;
 }
@@ -75,4 +76,27 @@ export function outlineAsText(o) {
   const lines = [o.titulo || 'Sem título', o.textoBase ? 'Texto-base: ' + o.textoBase : '', ''];
   for (const { t, depth } of eachTopic(o.topicos)) lines.push('  '.repeat(depth) + (depth ? '- ' : '• ') + plain(t.texto));
   return lines.filter((l, i) => l || i === 2).join('\n');
+}
+
+// Resumo para a igreja (WhatsApp): título, texto-base, tópicos e versículos. Sem anotações pessoais.
+export function summaryText(o) {
+  const inline = (html) => {
+    const d = document.createElement('div'); d.innerHTML = (html || '').replace(/<br\s*\/?>/gi, ' ');
+    for (const m of d.querySelectorAll('mark')) m.replaceWith('*' + m.textContent.trim() + '*'); // palavra-chave em negrito
+    return d.textContent.replace(/ /g, ' ').replace(/\s+/g, ' ').replace(/\s+·\s*$/, '').trim();
+  };
+  const L = [`*${o.titulo || 'Mensagem'}*`];
+  if (o.textoBase) L.push(`📖 Texto-base: ${o.textoBase}`);
+  const meta = [o.data && fmtDate(o.data), o.igreja, o.serie && 'Série: ' + o.serie].filter(Boolean).join(' · ');
+  if (meta) L.push(meta);
+  L.push('');
+  o.topicos.forEach((t, i) => {
+    const tx = inline(t.texto); if (tx) L.push(`${i + 1}. ${tx}`);
+    (t.subtopicos || []).forEach((s, k) => { const st = inline(s.texto); if (st) L.push(`   ${String.fromCharCode(97 + k)}) ${st}`); });
+  });
+  const { rs } = presentIds(o);
+  const siglas = [...new Set(rs.map((id) => o.referencias.find((r) => r.id === id)?.sigla).filter(Boolean))];
+  if (siglas.length) L.push('', `Versículos: ${siglas.join(', ')}`);
+  L.push('', S_nome() ? `— ${S_nome()}` : '', '_Preparado no Lâmpada_');
+  return L.filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

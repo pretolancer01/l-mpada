@@ -72,7 +72,7 @@ export function openSheet({ title = '', body = '', cls = '', onClose, wide = fal
       <div class="sheet-b"></div></div>`;
   const b = $('.sheet-b', wrap);
   if (typeof body === 'string') b.innerHTML = body; else b.append(body);
-  if (!entry) { try { history.pushState({ sheet: true }, ''); entry = true; } catch {} }
+  const claim = () => { if (!entry && wrap.isConnected) { try { history.pushState({ sheet: true }, ''); entry = true; } catch {} } };
   const close = (how = {}) => {
     if (!wrap.isConnected) return;
     wrap.remove();
@@ -87,6 +87,8 @@ export function openSheet({ title = '', body = '', cls = '', onClose, wide = fal
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
   document.body.append(wrap);
   stack.push(close);
+  // Se um "voltar" ainda está a caminho (janela anterior acabou de fechar), espera ele terminar antes de criar a entrada
+  if (!entry) { if (ignorePop > 0) waiters.push(claim); else claim(); }
   requestAnimationFrame(() => wrap.classList.add('on'));
   return { el: b, root: wrap, close: () => close() };
 }

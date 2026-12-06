@@ -50,6 +50,7 @@ export async function merge(snap) {
     if (k === 'favorites') { const key = (f) => `${f.ref.b}.${f.ref.c}.${f.ref.vs[0]}.${f.versao}`; const m = new Map([...v, ...mine].map((f) => [key(f), f])); await store.set(k, [...m.values()]); }
     else if (k === 'history') { const m = new Map([...v, ...mine].sort((a, b) => a.at.localeCompare(b.at)).map((h) => [h.b + '.' + h.c, h])); await store.set(k, [...m.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60)); }
     else if (k === 'plan') { if (mine.id === v.id) await store.set(k, { ...mine, done: { ...v.done, ...mine.done } }); }
+    else if (k === 'vnotes') { const m = { ...v }; for (const [key, n] of Object.entries(mine)) if (!m[key] || (n.at || '') >= (m[key].at || '')) m[key] = n; await store.set(k, m); }
     else if (k === 'categories' || k === 'templates') { const m = new Map([...v, ...mine].map((x) => [x.id, x])); await store.set(k, [...m.values()]); }
   }
   return r;

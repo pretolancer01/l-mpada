@@ -1,7 +1,7 @@
 // Tela Bíblia: leitura, versões, busca, favoritos, histórico, comparar e inserir no esboço.
 import * as bible from './bible.js';
-import { S, saveSettings, isFav, toggleFav, pushHistory, insertIntoOutline, go, showXrefs, showOriginal } from './ui.js';
-import { $, esc, openSheet, toast, copyText } from './util.js';
+import { S, saveSettings, isFav, toggleFav, pushHistory, insertIntoOutline, go, showXrefs, showOriginal, vnote, setVNote, VCOLORS, showIntro } from './ui.js';
+import { $, esc, openSheet, toast, copyText, debounce } from './util.js';
 
 export async function render(view) {
   const { pos } = S.settings;
@@ -26,7 +26,10 @@ export async function render(view) {
     let ch = null;
     try { ch = await bible.chapter(ver, b, c); } catch (e) { reader.innerHTML = `<p class="muted">Não foi possível carregar: ${esc(e.message)}</p>`; }
     if (ch) {
-      reader.innerHTML = `<h2>${esc(bible.BOOKS[b].name)} ${c}</h2>` + ch.map((t, i) => `<p class="v ${isFav(b, c, i + 1, ver) ? 'fav' : ''} ${pos.hl === i + 1 ? 'hl' : ''}" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</p>`).join('');
+      reader.innerHTML = `<div class="chead"><h2>${esc(bible.BOOKS[b].name)} ${c}</h2><button class="btn sm ghost" data-a="intro">Sobre o livro</button></div>` + ch.map((t, i) => {
+        const n = vnote(b, c, i + 1);
+        return `<p class="v ${isFav(b, c, i + 1, ver) ? 'fav' : ''} ${pos.hl === i + 1 ? 'hl' : ''} ${n?.cor ? 'gr' : ''}" data-v="${i + 1}" ${n?.cor ? `style="--vc:${esc(n.cor)}"` : ''}><sup>${i + 1}</sup>${esc(t)}${n?.nota ? '<span class="vn" aria-label="tem nota">✎</span>' : ''}</p>`;
+      }).join('');
       pushHistory(b, c, ver);
       if (pos.hl) { const el = $(`[data-v="${pos.hl}"]`, reader); if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 30); delete S.settings.pos.hl; saveSettings(); }
     } else if (!reader.querySelector('p')) reader.innerHTML = missing(ver);
@@ -43,6 +46,7 @@ export async function render(view) {
     if (a === 'next') { if (c < bible.chapterCount(b)) goTo(b, c + 1); else if (b < 65) goTo(b + 1, 1); return; }
     if (a === 'useblivre') { S.settings.version = 'BLIVRE'; saveSettings(); return render(view); }
     if (a === 'cfg') return go('ajustes');
+    if (a === 'intro') return showIntro(b);
     const v = e.target.closest('.v');
     if (v) verseActions(b, c, +v.dataset.v, ver, v);
   };
@@ -122,7 +126,10 @@ function lists(goTo) {
 async function verseActions(b, c, v, ver, el) {
   const ref = { b, c, vs: [v] }; const sigla = bible.fmtRef(ref);
   const fav = isFav(b, c, v, ver);
-  const body = `<p class="vp-text">${esc(el.textContent.replace(/^\d+/, ''))}</p>
+  const n = vnote(b, c, v) || { cor: '', nota: '' };
+  const body = `<p class="vp-text">${esc(el.textContent.replace(/^\d+/, '').replace(/✎$/, ''))}</p>
+    <div class="vmark"><span class="small muted">Grifar</span>${['', ...VCOLORS].map((cor) => `<button class="vdot ${n.cor === cor ? 'on' : ''}" data-cor="${cor}" style="--c:${cor || 'transparent'}" aria-label="${cor ? 'Grifar com esta cor' : 'Sem grifo'}">${cor ? '' : '∅'}</button>`).join('')}</div>
+    <label class="small">Minha nota neste versículo<textarea class="inp" rows="2" data-nota placeholder="Escreva uma observação; ela aparece sempre que você ler este texto">${esc(n.nota)}</textarea></label>
     <div class="actions">
       <button class="btn" data-x="fav">${fav ? '★ Remover dos favoritos' : '☆ Favoritar'}</button>
       <button class="btn" data-x="cmp">⇆ Comparar versões</button>
@@ -131,7 +138,12 @@ async function verseActions(b, c, v, ver, el) {
       <button class="btn" data-x="orig">Grego / hebraico</button>
       <button class="btn ghost" data-x="copy">Copiar</button></div>`;
   const s = openSheet({ title: `${sigla} · ${ver}`, body, cls: 'pop' });
+  const ta = s.el.querySelector('[data-nota]');
+  const repaint = () => { const m = vnote(b, c, v); el.classList.toggle('gr', !!m?.cor); el.style.setProperty('--vc', m?.cor || ''); el.querySelector('.vn')?.remove(); if (m?.nota) el.insertAdjacentHTML('beforeend', '<span class="vn" aria-label="tem nota">✎</span>'); };
+  ta.addEventListener('input', debounce(async () => { await setVNote(b, c, v, { nota: ta.value }); repaint(); }, 400));
   s.el.onclick = async (e) => {
+    const dot = e.target.closest('[data-cor]');
+    if (dot) { await setVNote(b, c, v, { cor: dot.dataset.cor }); s.el.querySelectorAll('.vdot').forEach((d) => d.classList.toggle('on', d === dot)); repaint(); return; }
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
     if (x === 'fav') { const on = await toggleFav(b, c, v, ver); el.classList.toggle('fav', on); toast(on ? 'Favoritado' : 'Removido dos favoritos'); s.close(); }
     if (x === 'cmp') { s.close(); compare(ref, ver); }

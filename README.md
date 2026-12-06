@@ -4,7 +4,7 @@
 
 <br>
 
-![Versão](https://img.shields.io/badge/versão-2.0-ff7a1a?labelColor=1c1a17)
+![Versão](https://img.shields.io/badge/versão-2.1-ff7a1a?labelColor=1c1a17)
 ![App instalável](https://img.shields.io/badge/app-instalável%20(PWA)-ffd43b?labelColor=1c1a17)
 ![Offline](https://img.shields.io/badge/funciona-sem%20internet-ff7a1a?labelColor=1c1a17)
 ![IA local](https://img.shields.io/badge/IA-no%20próprio%20celular-f6f1e6?labelColor=1c1a17)
@@ -92,6 +92,16 @@ Tudo fica no aparelho e funciona sem internet. Não tem rede social, feed nem an
   - **compartilhar esboço como modelo** (sem anotações);
   - **interface em espanhol**, com a **Reina-Valera 1909**.
 
+### Novidades (v2.1)
+- **Anotações na própria Bíblia:** grife versículos em 5 cores e escreva notas. Elas aparecem sempre que você lê o texto e também nos popups do esboço.
+- **Introdução dos 66 livros:** autor, data, destinatários, tema e versículo-chave, no botão "Sobre o livro".
+- **Concordância do original:** todas as passagens onde uma palavra grega ou hebraica aparece (368 mil ocorrências).
+- **Roteiro de preparo:** ideia central e 8 etapas para marcar no esboço de estudo.
+- **Resumo para a igreja:** texto pronto para o WhatsApp, com palavras-chave em negrito e sem anotações pessoais.
+- **PDF em meia folha (A5):** letra grande, para levar ao púlpito no papel.
+- **Tablet: Bíblia ao lado.** Um toque no versículo insere a sigla no tópico.
+- **Sincronização automática pelo Google Drive:** pasta oculta e privada do app no seu Drive. Requer um ID de cliente OAuth gratuito; o passo a passo está em Ajustes.
+
 ### Regras centrais
 - **Texto de referência:** o esboço mostra só a sigla (`Tg 2:19`). Ao tocar nela, abre uma janela por cima do esboço com o versículo completo, a versão e o botão **Abrir na Bíblia**. O **X** fecha e volta ao mesmo ponto da leitura. Isso vale para o texto-base e para qualquer referência do esboço.
 - **Destaques com popup:** selecione uma palavra ou trecho, toque em **Destacar** e escolha a categoria/cor. As categorias são editáveis: amarelo (palavra-chave), verde (versículo), azul (ilustração), rosa (apelo/aplicação) e roxo (explicação/original). Cada destaque tem título, mini-anotação, versículos relacionados e a opção “só falar se der tempo”. Tocar no destaque abre o popup, tanto no editor quanto no Púlpito.
@@ -144,6 +154,8 @@ node scripts/convert-bible.mjs entrada.json TB "Tradução Brasileira" "Domínio
 | Dado | Fonte | Licença | Script |
 |---|---|---|---|
 | Referências cruzadas (`data/xref/`) | Treasury of Scripture Knowledge via [CrossReferences.org](https://github.com/CrossReferences-org/bible-cross-references) | CC BY 4.0 | `python3 scripts/build-xref.py crossreferences_kjv.tsv` |
+| Concordância (`data/original/conc/`) | Derivada dos dados acima | CC BY 4.0 | `python3 scripts/build-concordance.py` |
+| Introdução dos livros (`data/intro.json`) | Texto próprio do Lâmpada | MIT | — |
 | Grego/hebraico e léxico (`data/original/`) | [STEPBible.org](https://github.com/STEPBible/STEPBible-Data): TAHOT, TAGNT, TBESH, TBESG (Tyndale House) | CC BY 4.0 | `python3 scripts/build-original.py <pasta STEPBible-Data>` |
 | Reina-Valera 1909 | [BibleAquifer](https://github.com/BibleAquifer/ReinaValera1909) | CC0 | `python3 scripts/usfm-to-lampada.py <pasta usfm> RV1909 …` |
 

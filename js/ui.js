@@ -11,6 +11,7 @@ export async function loadState() {
   S.cats = await outline.categories();
   S.favorites = (await store.get('favorites')) || [];
   S.history = (await store.get('history')) || [];
+  S.vnotes = (await store.get('vnotes')) || {};
   applyTheme();
 }
 export const saveSettings = () => store.set('settings', S.settings);
@@ -35,6 +36,15 @@ export function saveStatus(state) {
   tick = setInterval(() => { if (Date.now() - savedAt > 45000) { el.textContent = 'Salvo às ' + hhmm(savedAt); clearInterval(tick); } }, 5000);
 }
 export function clearSaveStatus() { const el = $('#savestate'); if (el) { el.textContent = ''; el.className = 'save'; } clearInterval(tick); }
+
+// ---------- Anotações na Bíblia: grifo colorido e nota por versículo (valem em qualquer versão) ----------
+export const VCOLORS = ['#ffe066', '#8ce99a', '#74c0fc', '#faa2c1', '#d0bfff'];
+export const vnote = (b, c, v) => S.vnotes[`${b}.${c}.${v}`];
+export async function setVNote(b, c, v, patch) {
+  const k = `${b}.${c}.${v}`; const cur = { cor: '', nota: '', ...S.vnotes[k], ...patch, at: new Date().toISOString() };
+  if (!cur.cor && !cur.nota.trim()) delete S.vnotes[k]; else S.vnotes[k] = cur;
+  await store.set('vnotes', S.vnotes);
+}
 
 // ---------- Favoritos e histórico ----------
 export const favKey = (b, c, v, ver) => `${b}.${c}.${v}.${ver}`;
@@ -64,13 +74,15 @@ export async function showVerse(ref, versao, sigla) {
     if (!vs) { note = `<p class="muted small">${esc(ver)} não está instalada neste aparelho. Mostrando a Bíblia Livre.</p>`; vs = await bible.verses('BLIVRE', ref); ver = 'BLIVRE'; }
     body.innerHTML = `<p class="vp-ref">${esc(sigla || bible.fmtRef(ref))} <span class="tag">${esc(ver)}</span></p>
       <div class="vp-text">${(vs || []).map((v) => `${vs.length > 1 ? `<sup>${v.n}</sup>` : ''}${esc(v.t)}`).join(' ')}</div>${note}
+      ${(vs || []).map((v) => { const n = vnote(ref.b, ref.c, v.n); return n?.nota ? `<p class="mynote"><b>Minha nota${vs.length > 1 ? ' (v. ' + v.n + ')' : ''}:</b> ${esc(n.nota)}</p>` : ''; }).join('')}
       <div class="row wrap"><label class="sel">Versão <select class="inp">${avail.map((id) => `<option ${id === ver ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
       <button class="btn primary grow" data-open>Abrir na Bíblia</button></div>
-      <div class="row wrap study"><button class="btn sm" data-xref>Referências cruzadas</button><button class="btn sm" data-orig>Grego / hebraico</button></div>`;
+      <div class="row wrap study"><button class="btn sm" data-xref>Referências cruzadas</button><button class="btn sm" data-orig>Grego / hebraico</button><button class="btn sm" data-intro>Sobre o livro</button></div>`;
     $('select', body).onchange = (e) => render(e.target.value);
     $('[data-open]', body).onclick = () => { s.close(); S.settings.pos = { b: ref.b, c: ref.c, hl: ref.vs[0] || 0 }; S.settings.version = ver; saveSettings(); go('biblia'); };
     $('[data-xref]', body).onclick = () => showXrefs(ref, ver);
     $('[data-orig]', body).onclick = () => showOriginal(ref);
+    $('[data-intro]', body).onclick = () => showIntro(ref.b);
   };
   const s = openSheet({ title: sigla || bible.fmtRef(ref), body, cls: 'pop' });
   await render(versao);
@@ -231,8 +243,49 @@ export async function showLexicon(strong) {
     <p class="lex-head"><span class="o" lang="${strong[0] === 'H' ? 'he' : 'grc'}">${esc(lemma)}</span> <i>${esc(tr)}</i></p>
     <p><b>${esc(gloss)}</b>${n ? ` · ocorre ${n} vez${n > 1 ? 'es' : ''} na Bíblia` : ''}</p>
     ${def ? `<details><summary class="small">Definição completa (inglês)</summary><p class="small">${esc(def)}</p></details>` : ''}
-    <div class="row end"><button class="btn" data-cp>Copiar para a anotação</button></div>
+    <div class="row end"><button class="btn" data-conc>Ver todas as passagens</button><button class="btn" data-cp>Copiar para a anotação</button></div>
     <p class="credit">STEPBible.org (CC BY 4.0)</p>` });
   s.el.querySelector('[data-cp]').onclick = () => copyText(txt);
+  s.el.querySelector('[data-conc]').onclick = () => showConcordance(strong, `${lemma} (${tr})`);
+  return s;
+}
+
+// Concordância: todos os versículos onde a palavra original aparece
+export async function showConcordance(strong, label) {
+  const chunk = strong[0] + String(Math.floor(+strong.slice(1, 5) / 100)).padStart(2, '0');
+  const url = `data/original/conc/${chunk}.json`;
+  if (!dataCache.has(url)) { const j = fetch(url).then((r) => r.json()); j.catch(() => dataCache.delete(url)); dataCache.set(url, j); }
+  const body = document.createElement('div'); body.innerHTML = '<p class="muted">Carregando…</p>';
+  const s = openSheet({ title: `${label} · ${strong.replace(/^([GH])0*/, '$1')}`, body, wide: true });
+  let refs = [];
+  try { refs = String((await dataCache.get(url))[strong] || '').split(',').filter(Boolean).map((x) => x.split('.').map(Number)); }
+  catch { body.innerHTML = '<p class="muted">Não foi possível carregar (sem internet na primeira vez?).</p>'; return s; }
+  body.innerHTML = `<p class="small muted">${refs.length} passagem(ns)</p><div class="xlist"></div><div class="row end"><button class="btn ghost" data-more hidden>Mostrar mais</button></div>`;
+  const box = $('.xlist', body), more = $('[data-more]', body); let shown = 0;
+  const page = () => {
+    for (const [b, c, v] of refs.slice(shown, shown + 40)) {
+      const r = { b, c, vs: [v] }; const sig = bible.fmtRef(r);
+      const row = document.createElement('button'); row.className = 'item'; row.dataset.sig = sig;
+      row.innerHTML = `<b>${esc(sig)}</b><span class="muted">…</span>`; box.append(row);
+      bible.verses(S.settings.version, r).catch(() => null).then(async (vs) => { if (!vs) vs = await bible.verses('BLIVRE', r); row.querySelector('span').textContent = vs?.[0]?.t || ''; });
+    }
+    shown = Math.min(refs.length, shown + 40); more.hidden = shown >= refs.length;
+  };
+  page(); more.onclick = page;
+  box.onclick = (e) => { const it = e.target.closest('[data-sig]'); if (it) showVerse(bible.parseRef(it.dataset.sig), S.settings.version, it.dataset.sig); };
+  return s;
+}
+
+// Introdução do livro: autor, data, destinatários, tema, versículo-chave
+let introJob = null;
+export async function showIntro(b) {
+  if (!introJob) { introJob = fetch('data/intro.json').then((r) => r.json()); introJob.catch(() => { introJob = null; }); }
+  let it; try { it = (await introJob)[b]; } catch { return toast('Não foi possível carregar (sem internet na primeira vez?)'); }
+  const s = openSheet({ title: bible.BOOKS[b].name, cls: 'pop', body: `<div class="intro">
+    <p class="lead">${esc(it.resumo)}</p>
+    <dl><dt>Autor</dt><dd>${esc(it.autor)}</dd><dt>Data</dt><dd>${esc(it.data)}</dd><dt>Para quem</dt><dd>${esc(it.para)}</dd><dt>Tema</dt><dd>${esc(it.tema)}</dd>
+    <dt>Versículo-chave</dt><dd><button class="ref big" data-k>${esc(it.chave)}</button></dd></dl>
+    <p class="credit">Datas aproximadas; autoria segundo a tradição quando o livro não a declara.</p></div>` });
+  s.el.querySelector('[data-k]').onclick = () => showVerse(bible.parseRef(it.chave), S.settings.version, it.chave);
   return s;
 }

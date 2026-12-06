@@ -171,6 +171,7 @@ export async function newOutline(tipo) {
 function moreMenu(o, refresh) {
   const s = openSheet({ title: o.titulo || 'Sem título', body: `<div class="actions">
     <button class="btn primary" data-m="pulpit">▶ Modo Púlpito</button>
+    <button class="btn" data-m="resumo">Enviar resumo para a igreja (WhatsApp)</button>
     <button class="btn" data-m="dup">Duplicar</button>
     <button class="btn" data-m="tpl">Salvar como modelo</button>
     <button class="btn" data-m="share">Compartilhar como modelo (sem anotações)</button>
@@ -180,6 +181,7 @@ function moreMenu(o, refresh) {
     const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return;
     s.close();
     if (m === 'pulpit') return go('pulpito-' + o.id);
+    if (m === 'resumo') return shareSummary(o);
     if (m === 'dup') { const c = outline.duplicate(o); await outline.save(c); toast('Esboço duplicado'); return refresh(); }
     if (m === 'tpl') { const nome = await promptText('Nome do modelo', { value: o.titulo || '', ok: 'Salvar' }); if (nome) { await outline.saveUserTemplate(outline.toTemplate(o, nome)); toast('Modelo salvo'); } return; }
     if (m === 'share') { const t = outline.toTemplate(o); return shareFile(`modelo-${slug(t.nome)}.json`, JSON.stringify(t, null, 1), 'Modelo de esboço — Lâmpada'); }
@@ -232,6 +234,7 @@ export async function editor(view, id) {
       <button class="btn" data-act="pdf">PDF</button>
       <button class="btn ghost" data-act="more">⋯</button>
     </div>
+    ${isStudy ? roteiroHTML(o) : ''}
     ${isStudy ? `<h3 class="sub">Anotações gerais</h3><div class="tx notes" contenteditable="true" data-notes data-ph="Contexto, exegese, ideias soltas…">${o.notas || ''}</div>` : `<p class="tip">Dica: deixe frases curtas e palavras-chave. Os destaques e as anotações continuam aqui.</p>`}
     <div class="tplbar" ${isBlank(o) ? '' : 'hidden'}><p class="small muted">Começar com um modelo:</p><div class="row wrap">${outline.TEMPLATES.map((t) => `<button class="btn sm" data-tpl="${t.id}" title="${esc(t.desc)}">${esc(t.nome)}</button>`).join('')}<button class="btn sm ghost" data-tpl="meus">Meus modelos…</button></div></div>
     <h3 class="sub">Tópicos</h3>
@@ -243,6 +246,7 @@ export async function editor(view, id) {
     <button data-tool="ref">Referência</button>
     <button data-tool="sug">Sugerir versículo</button>
     <button data-tool="b" aria-label="Negrito"><b>N</b></button>
+    <button data-tool="side" class="wideonly" aria-label="Mostrar a Bíblia ao lado do esboço">Bíblia ao lado</button>
   </div>`;
 
   const topicsEl = $('.topics', view);
@@ -279,9 +283,12 @@ export async function editor(view, id) {
       if (f === 'titulo') autoGrow(e.target);
       return touch();
     }
+    if (e.target.dataset.ideia !== undefined) { o.ideiaCentral = e.target.value; return touch(); }
     const tx = e.target.closest('.tx'); if (tx) { syncTx(tx); const tb = $('.tplbar', view); if (tb && !tb.hidden) tb.hidden = true; }
   });
   view.addEventListener('change', (e) => {
+    const rk = e.target.dataset.rot;
+    if (rk) { o.roteiro = { ...(o.roteiro || {}), [rk]: e.target.checked }; const n = ROTEIRO.filter(([k]) => o.roteiro[k]).length; $('.rot-n', view).textContent = `${n}/${ROTEIRO.length}`; $('.roteiro', view).classList.toggle('ok', n === ROTEIRO.length); touch(); return; }
     if (e.target.dataset.f === 'textoBase') { const r = bible.parseRef(o.textoBase); if (r) { o.textoBase = bible.fmtRef(r); e.target.value = o.textoBase; baseChip.textContent = o.textoBase; touch(); baseMode(true); } }
   });
   autoGrow($('.title-inp', view));
@@ -365,6 +372,7 @@ export async function editor(view, id) {
     if (t === 'ref') return askRef();
     if (t === 'sug') return suggestSheet(o, selectedText(), (it) => insertRef(it.ref, it.sigla, it.versao));
     if (t === 'b') { restoreSel(); document.execCommand('bold'); if (sel.el) syncTx(sel.el); }
+    if (t === 'side') { S.settings.split = !S.settings.split; saveSettingsLater(); sidePanel(S.settings.split); }
   });
   const restoreSel = () => { if (sel.range && sel.el?.isConnected) { const s = getSelection(); s.removeAllRanges(); s.addRange(sel.range); } };
   const selectedText = () => (sel.range && sel.el?.isConnected && !sel.range.collapsed ? sel.range.toString().trim() : '');
@@ -409,13 +417,53 @@ export async function editor(view, id) {
     toast(`${sigla} inserido`);
   }
 
+  // ----- Tablet: Bíblia ao lado do esboço; tocar no versículo insere a sigla no tópico atual -----
+  const wide = matchMedia('(min-width: 900px)');
+  let side = null;
+  function sidePanel(on) {
+    on = on && wide.matches;
+    $('#view').classList.toggle('split', on);
+    $('[data-tool=side]', document)?.classList.toggle('on', on);
+    if (!on) { side?.remove(); side = null; return; }
+    if (side) return;
+    side = document.createElement('aside'); side.className = 'side'; side.setAttribute('aria-label', 'Bíblia ao lado');
+    const p = { b: S.settings.sideB ?? (bible.parseRef(o.textoBase)?.b ?? 42), c: S.settings.sideC ?? (bible.parseRef(o.textoBase)?.c ?? 1) };
+    const draw = async () => {
+      side.innerHTML = `<div class="row"><select class="inp" data-sb>${bible.BOOKS.map((x) => `<option value="${x.i}" ${x.i === p.b ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        <select class="inp" data-sc style="width:90px">${Array.from({ length: bible.chapterCount(p.b) }, (_, i) => `<option ${i + 1 === p.c ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
+        <p class="small muted">Toque num versículo para inserir a sigla no tópico em que você está.</p><div class="sidev"><p class="muted">Carregando…</p></div>`;
+      const ch = await bible.chapter(o.versao, p.b, p.c).catch(() => null) || await bible.chapter('BLIVRE', p.b, p.c);
+      side.querySelector('.sidev').innerHTML = (ch || []).map((t, i) => `<button class="sv" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</button>`).join('');
+    };
+    side.addEventListener('change', (e) => { if (e.target.dataset.sb !== undefined) { p.b = +e.target.value; p.c = 1; } else p.c = +e.target.value; S.settings.sideB = p.b; S.settings.sideC = p.c; saveSettingsLater(); draw(); });
+    side.addEventListener('pointerdown', (e) => { if (e.target.closest('.sv')) e.preventDefault(); }); // mantém o cursor no esboço
+    side.addEventListener('click', (e) => {
+      const v = e.target.closest('.sv'); if (!v) return;
+      const ref = { b: p.b, c: p.c, vs: [+v.dataset.v] };
+      if (!sel.el?.isConnected) { const last = $$('.tx[data-t]', view).pop(); const r = document.createRange(); r.selectNodeContents(last); r.collapse(false); sel = { range: r, el: last }; }
+      insertRef(ref, bible.fmtRef(ref), o.versao);
+    });
+    view.after(side); draw();
+  }
+  const onWide = () => sidePanel(!!S.settings.split);
+  wide.addEventListener('change', onWide); onWide();
+
   return () => {
+    wide.removeEventListener('change', onWide); side?.remove(); $('#view')?.classList.remove('split');
     document.removeEventListener('selectionchange', onSel); document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', flushNow); window.removeEventListener('lampada:flush', flushNow);
     doSave.flush(); clearSaveStatus();
   };
 }
 
+// Roteiro de preparo (opcional): mostra o que falta antes do culto
+const ROTEIRO = [['contexto', 'Contexto do texto (autor, destinatários, situação)'], ['observacao', 'Palavras-chave e estrutura do texto'], ['ideia', 'Ideia central em uma frase'], ['cristo', 'Ligação com Cristo e o evangelho'], ['aplicacao', 'Aplicação prática para a igreja'], ['ilustracao', 'Ilustração escolhida'], ['apelo', 'Apelo e conclusão'], ['oracao', 'Orei por esta mensagem']];
+function roteiroHTML(o) {
+  const r = o.roteiro || {}; const n = ROTEIRO.filter(([k]) => r[k]).length;
+  return `<details class="roteiro ${n === ROTEIRO.length ? 'ok' : ''}"><summary><span>Roteiro de preparo</span><b class="rot-n">${n}/${ROTEIRO.length}</b></summary>
+    <label>Ideia central<input class="inp" data-ideia value="${esc(o.ideiaCentral || '')}" placeholder="Ex.: A fé que salva se mostra em obediência"></label>
+    ${ROTEIRO.map(([k, l]) => `<label class="check"><input type="checkbox" data-rot="${k}" ${r[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</details>`;
+}
 const isBlank = (o) => o.topicos.length <= 1 && !outline.plain(o.topicos[0]?.texto) && !o.topicos[0]?.subtopicos?.length && !o.topicos[0]?.dica;
 const fmtMinutes = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'menos de 1 min' : m + ' min'; };
 const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
@@ -481,7 +529,8 @@ async function convert(study, doSave) {
 function pdfSheet(o) {
   const s = openSheet({ title: 'Exportar PDF', body: `<div class="actions">
     <button class="btn primary" data-p="limpo">PDF limpo<small>só o esboço, sem anotações</small></button>
-    <button class="btn" data-p="completo">PDF completo<small>com anotações dos destaques e versículos ao final</small></button></div>
+    <button class="btn" data-p="completo">PDF completo<small>com anotações dos destaques e versículos ao final</small></button>
+    <button class="btn" data-p="meia">Meia folha (A5)<small>letra grande, para levar ao púlpito no papel</small></button></div>
     <p class="small muted">Abre a impressão do sistema: escolha “Salvar como PDF”.</p>` });
   s.el.onclick = async (e) => {
     const m = e.target.closest('[data-p]')?.dataset.p; if (!m) return;
@@ -739,4 +788,18 @@ async function pickFromLibrary(o, use) {
   const s = openSheet({ title: 'Biblioteca de ilustrações', body });
   draw(); body.querySelector('input').oninput = (e) => draw(e.target.value);
   body.querySelector('.libpick').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { s.close(); use(items[+b.dataset.i].h); } };
+}
+
+// ----- Resumo para a igreja -----
+export function shareSummary(o) {
+  const txt = pdf.summaryText(o);
+  const s = openSheet({ title: 'Resumo para a igreja', body: `<p class="small muted">Sem anotações pessoais. Palavras-chave vão em negrito no WhatsApp.</p>
+    <textarea class="inp resumo" rows="12">${esc(txt)}</textarea>
+    <div class="row end"><button class="btn" data-c>Copiar</button><button class="btn primary" data-w>Compartilhar</button></div>` });
+  const ta = s.el.querySelector('textarea');
+  s.el.querySelector('[data-c]').onclick = () => copyText(ta.value);
+  s.el.querySelector('[data-w]').onclick = async () => {
+    try { if (navigator.share) { await navigator.share({ title: o.titulo || 'Mensagem', text: ta.value }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); // sem compartilhamento nativo: abre o WhatsApp
+  };
 }

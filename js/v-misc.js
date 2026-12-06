@@ -6,6 +6,7 @@ import * as store from './store.js';
 import * as sug from './suggest.js';
 import { S, go, saveSettings, applyTheme, loadState } from './ui.js';
 import * as backup from './backup.js';
+import * as gdrive from './gdrive.js';
 import { setLang } from './i18n.js';
 import { newOutline } from './v-outline.js';
 import { $, esc, toast, fmtDate, todayISO, ask, openSheet, copyText, promptText, shareFile } from './util.js';
@@ -26,6 +27,7 @@ export async function home(view) {
   view.innerHTML = `<section class="home">
     <p class="hello">${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}, ${esc(S.settings.nome || 'pastor')}.</p>
     ${bk.due && outsAll.length ? `<div class="card warn bkwarn"><p><b>${bk.last ? `Seu último backup foi há ${bk.days} dias.` : 'Você ainda não fez backup dos esboços.'}</b> Eles ficam só neste aparelho.</p><div class="row wrap"><button class="btn primary sm" data-backup>Fazer backup</button><button class="btn ghost sm" data-later>Depois</button></div></div>` : ''}
+    ${gdrive.configured() && !gdrive.hasToken() ? '<button class="chip ghost gchip" data-gsync>Google Drive: toque para sincronizar</button>' : ''}
     <div class="quick"><button class="btn primary big" data-new="estudo">＋ Novo esboço de estudo</button><button class="btn big" data-new="pulpito">＋ Novo de púlpito</button></div>
     <div class="cards">
       <article class="card"><h3>Últimos esboços</h3>
@@ -43,6 +45,7 @@ export async function home(view) {
   view.onclick = async (e) => {
     const n = e.target.closest('[data-new]'); if (n) return newOutline(n.dataset.new);
     if (e.target.closest('[data-backup]')) { const r = await shareFile(`lampada-backup-${todayISO()}.json`, JSON.stringify(await backup.snapshot()), 'Backup do Lâmpada'); if (r === 'shared' || r === 'download') { await backup.markDone(); toast('Backup feito ✓'); home(view); } return; }
+    if (e.target.closest('[data-gsync]')) { try { const r = await gdrive.syncNow({ interactive: true }); await loadState(); toast(`Sincronizado ✓ ${r.novos} novos, ${r.atualizados} atualizados`); home(view); } catch (err) { toast(err.message, 4000); } return; }
     if (e.target.closest('[data-later]')) { await backup.markDone(); e.target.closest('.bkwarn').remove(); return; }
     const o = e.target.closest('[data-o]'); if (o) return go('esboco-' + o.dataset.o);
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
@@ -161,6 +164,22 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       <label class="row small" style="margin-top:10px">Lembrar de fazer backup a cada
         <select class="inp" data-bkdays style="width:auto">${[[0, 'nunca'], [3, '3 dias'], [7, '7 dias'], [14, '14 dias'], [30, '30 dias']].map(([v, l]) => `<option value="${v}" ${+(S.settings.backupDays ?? 7) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></article>
 
+    <article class="card" id="gdrive"><h3>Sincronização automática (Google Drive)</h3>
+      <p class="small">Mantém celular e tablet iguais sozinho, usando uma <b>pasta oculta e privada do app no seu Google Drive</b>. Nenhum outro app ou pessoa vê esses dados.</p>
+      <label class="check"><input type="checkbox" data-gon ${S.settings.gdriveOn ? 'checked' : ''}> Ativar sincronização automática</label>
+      <div ${S.settings.gdriveOn ? '' : 'hidden'} data-gbox>
+        <label>ID do cliente do Google (OAuth)<input class="inp" data-gid value="${esc(S.settings.gdriveClientId || '')}" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
+        <p class="small muted" data-gst>${S.settings.gdriveLast ? 'Última sincronização: ' + new Date(S.settings.gdriveLast).toLocaleString(document.documentElement.lang || 'pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Ainda não sincronizado.'}</p>
+        <div class="row wrap"><button class="btn primary sm" data-gsync>Conectar e sincronizar agora</button><button class="btn ghost sm" data-gout>Desconectar</button></div>
+        <details><summary class="small">Como conseguir o ID do cliente (grátis, uma vez só)</summary><ol class="small steps">
+          <li>No computador, abra <b>console.cloud.google.com</b> e crie um projeto (ex.: “Lâmpada”).</li>
+          <li>Em <b>APIs e serviços › Biblioteca</b>, ative a <b>Google Drive API</b>.</li>
+          <li>Em <b>Tela de consentimento OAuth</b>, escolha “Externo”, preencha o nome e adicione o seu e-mail em <b>Usuários de teste</b>.</li>
+          <li>Em <b>Credenciais › Criar credenciais › ID do cliente OAuth</b>, escolha <b>Aplicativo da Web</b>.</li>
+          <li>Em <b>Origens JavaScript autorizadas</b>, adicione <code>${esc(location.origin)}</code>.</li>
+          <li>Copie o <b>ID do cliente</b> e cole no campo acima. Depois toque em “Conectar e sincronizar agora” no celular e no tablet.</li></ol></details>
+      </div></article>
+
     <article class="card"><h3>Sobre</h3>
       <p class="small"><b>Lâmpada</b> · “Lâmpada para os meus pés é a tua palavra” (Sl 119:105).<br>Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, licença Creative Commons Atribuição 4.0 Brasil.<br>Almeida Revista e Corrigida 1911, domínio público; ortografia atualizada por RomuloCSR (CC0).<br>
       Sem rede social, sem anúncios, sem rastreamento.</p>
@@ -205,6 +224,13 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       try { const done = await sug.buildDeviceIndex((m) => (st.textContent = m)); st.textContent = done ? 'Índice pronto ✓' : 'Pausado. Toque em Continuar depois.'; }
       catch (err) { st.textContent = 'Não foi possível: ' + err.message; }
     }
+    if (e.target.closest('[data-gsync]')) {
+      const st = $('[data-gst]', view); st.textContent = 'Sincronizando…';
+      try { const r = await gdrive.syncNow({ interactive: true }); await loadState(); st.textContent = `Sincronizado agora ✓ (${r.novos} novos, ${r.atualizados} atualizados)`; }
+      catch (err) { st.textContent = err.message === 'need-login' ? 'Toque de novo para entrar com o Google.' : 'Não foi possível: ' + err.message; }
+      return;
+    }
+    if (e.target.closest('[data-gout]')) { gdrive.signOut(); toast('Desconectado do Google Drive'); return; }
     const bkb = e.target.closest('[data-bk]');
     if (bkb) {
       let snap = await backup.snapshot(), name = `lampada-backup-${todayISO()}`;
@@ -234,6 +260,8 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
         await loadState(); toast(`Sincronizado: ${r.novos} novos, ${r.atualizados} atualizados`, 3500); settings(view);
       } catch (err) { toast(err.message, 4000); }
     }
+    if (d.gon !== undefined) { S.settings.gdriveOn = e.target.checked; saveSettings(); $('[data-gbox]', view).hidden = !e.target.checked; }
+    if (d.gid !== undefined) { S.settings.gdriveClientId = e.target.value.trim(); saveSettings(); toast('ID salvo'); }
     if (d.nome !== undefined) { S.settings.nome = e.target.value.trim(); saveSettings(); toast('Nome salvo'); }
     if (d.contrast !== undefined) { S.settings.highContrast = e.target.checked; saveSettings(); applyTheme(); }
     if (d.bkdays !== undefined) { S.settings.backupDays = +e.target.value; saveSettings(); }

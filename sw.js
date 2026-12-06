@@ -1,7 +1,7 @@
 // Service worker do Lâmpada: abre na hora (do cache), funciona offline e avisa quando há versão nova.
 // VERSION é calculada por `npm run release` (hash dos arquivos do app): rode antes de cada commit. Os dados (Bíblia, índice) ficam num cache
 // separado e NÃO são baixados de novo a cada atualização do app.
-const VERSION = '2284277bed';
+const VERSION = '9fbb6f62d5';
 const SHELL = 'lampada-app-' + VERSION;
 const DATA = 'lampada-data-v2'; // mude só se os arquivos de data/ mudarem de conteúdo
 const LIBS = 'lampada-libs-v1';
@@ -9,9 +9,9 @@ const LIBS = 'lampada-libs-v1';
 const APP_FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'fonts/literata.woff2', 'fonts/figtree.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/bible.js', 'js/plan.js', 'js/outline.js', 'js/themes.js', 'js/suggest.js',
-  'js/pdf.js', 'js/ui.js', 'js/text.js', 'js/engine.js', 'js/engine-client.js', 'js/backup.js', 'js/welcome.js', 'js/i18n.js', 'js/v-bible.js', 'js/v-outline.js', 'js/v-misc.js', 'js/version.js'];
+  'js/pdf.js', 'js/ui.js', 'js/text.js', 'js/engine.js', 'js/engine-client.js', 'js/backup.js', 'js/welcome.js', 'js/i18n.js', 'js/gdrive.js', 'js/v-bible.js', 'js/v-outline.js', 'js/v-misc.js', 'js/version.js'];
 // Bíblia Livre completa + um arquivo por livro (leitura offline imediata). ARC 1911 e o índice da IA entram no primeiro uso.
-const DATA_FILES = ['data/bible/blivre.json', ...Array.from({ length: 66 }, (_, i) => `data/bible/blivre/${String(i + 1).padStart(2, '0')}.json`)];
+const DATA_FILES = ['data/intro.json', 'data/bible/blivre.json', ...Array.from({ length: 66 }, (_, i) => `data/bible/blivre/${String(i + 1).padStart(2, '0')}.json`)];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
