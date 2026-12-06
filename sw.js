@@ -1,7 +1,7 @@
 // Service worker do Lâmpada: abre na hora (do cache), funciona offline e avisa quando há versão nova.
 // VERSION é calculada por `npm run release` (hash dos arquivos do app): rode antes de cada commit. Os dados (Bíblia, índice) ficam num cache
 // separado e NÃO são baixados de novo a cada atualização do app.
-const VERSION = '6f324ec076';
+const VERSION = '9c8c15e373';
 const SHELL = 'lampada-app-' + VERSION;
 const DATA = 'lampada-data-v2'; // mude só se os arquivos de data/ mudarem de conteúdo
 const LIBS = 'lampada-libs-v1';

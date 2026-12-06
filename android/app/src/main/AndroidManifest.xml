@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Internet só para procurar atualizações e para a IA em nuvem (se o usuário ligar) -->
+    <!-- Internet só para procurar atualizações e para a IA em nuvem (se o usuário ligar).
+         Sem REQUEST_INSTALL_PACKAGES: o Samsung/Play Protect bloqueia apps de fora da loja que pedem isso. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:label="Lâmpada"
         android:icon="@mipmap/ic_launcher"
