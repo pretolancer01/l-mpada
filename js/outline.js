@@ -27,10 +27,17 @@ export function create(tipo = 'estudo', extra = {}) {
 
 export const save = (o) => { o.atualizadoEm = new Date().toISOString(); renumber(o.topicos); return store.set('outline:' + o.id, o); };
 export const load = (id) => store.get('outline:' + id);
-export const remove = (id) => store.del('outline:' + id);
-export async function list() {
-  const all = (await store.getAll('outline:')).filter(Boolean);
-  return all.sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+// Lixeira: excluir só marca; some de vez depois de 30 dias (ou ao esvaziar)
+export async function remove(id) { const o = await load(id); if (!o) return; o.excluidoEm = new Date().toISOString(); await store.set('outline:' + id, o); }
+export async function restore(id) { const o = await load(id); if (!o) return; delete o.excluidoEm; await store.set('outline:' + id, o); }
+export const destroy = (id) => store.del('outline:' + id);
+const byDate = (a, b) => (b.data || '').localeCompare(a.data || '') || (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '');
+async function all() { return (await store.getAll('outline:')).filter(Boolean); }
+export async function list() { return (await all()).filter((o) => !o.excluidoEm).sort(byDate); }
+export async function trash() { return (await all()).filter((o) => o.excluidoEm).sort((a, b) => b.excluidoEm.localeCompare(a.excluidoEm)); }
+export async function purgeTrash(days = 30) {
+  const lim = Date.now() - days * 864e5;
+  for (const o of await trash()) if (Date.parse(o.excluidoEm) < lim) await destroy(o.id);
 }
 
 function renumber(ts) { ts.forEach((t, i) => { t.ordem = i; renumber(t.subtopicos || []); }); }
@@ -133,3 +140,31 @@ export function presentIds(o) {
   const rs = [...html.matchAll(/data-ref="([^"]+)"/g)].map((m) => m[1]);
   return { hs: [...new Set(hs)], rs: [...new Set(rs)] };
 }
+
+// ---------- Modelos de esboço ----------
+// Cada tópico: [dica, [sub-dicas]]. A dica aparece como texto-guia no tópico vazio.
+export const TEMPLATES = [
+  { id: 'expositivo', nome: 'Expositivo', desc: 'segue o texto: o que diz, o que significa, como aplicar',
+    t: [['Introdução: contexto do texto (autor, destinatários, situação)', []], ['O que o texto diz', ['Observação', 'Palavras-chave']], ['O que o texto significa', ['Explicação', 'Princípio']], ['Como aplicar hoje', ['Aplicação pessoal', 'Aplicação para a igreja']], ['Conclusão e apelo', []]] },
+  { id: 'tematico', nome: 'Temático (3 pontos)', desc: 'um tema, três pontos com versículo, ilustração e aplicação',
+    t: [['Introdução: apresente o tema', []], ['Primeiro ponto', ['Versículo', 'Ilustração', 'Aplicação']], ['Segundo ponto', ['Versículo', 'Ilustração', 'Aplicação']], ['Terceiro ponto', ['Versículo', 'Ilustração', 'Aplicação']], ['Conclusão e apelo', []]] },
+  { id: 'narrativo', nome: 'Narrativo', desc: 'conta a história: cenário, conflito, virada, desfecho',
+    t: [['Cenário: onde e quando', []], ['Conflito: o problema', []], ['Virada: o que Deus faz', []], ['Desfecho', []], ['Lição para hoje', ['Aplicação']]] },
+  { id: 'ida', nome: 'Introdução · Desenvolvimento · Apelo', desc: 'estrutura clássica e direta',
+    t: [['Introdução: um gancho que prende a atenção', []], ['Desenvolvimento', ['Primeiro argumento', 'Segundo argumento', 'Terceiro argumento']], ['Apelo', []]] },
+];
+
+export function applyTemplate(o, tpl) {
+  if (tpl.t) o.topicos = tpl.t.map(([dica, subs]) => ({ ...newTopic(), dica, subtopicos: subs.map((d) => ({ ...newTopic(), dica: d })) }));
+  else o.topicos = structuredClone(tpl.topicos).map(function fix(t) { return { ...newTopic(t.texto || ''), dica: t.dica || '', subtopicos: (t.subtopicos || []).map(fix) }; });
+  return o;
+}
+
+// Modelo a partir de um esboço: mantém a estrutura e os títulos, sem anotações nem destaques pessoais
+export function toTemplate(o, nome) {
+  const strip = (t) => ({ texto: '', dica: plain(t.texto).replace(/\s*·.*$/, '').slice(0, 120), subtopicos: (t.subtopicos || []).map(strip) });
+  return { app: 'lampada', tipo: 'modelo', v: 1, id: uid('m'), nome: nome || o.titulo || 'Meu modelo', criadoEm: new Date().toISOString(), topicos: o.topicos.map(strip) };
+}
+export async function userTemplates() { return (await store.get('templates')) || []; }
+export async function saveUserTemplate(t) { const all = await userTemplates(); all.unshift(t); await store.set('templates', all.slice(0, 50)); }
+export async function deleteUserTemplate(id) { await store.set('templates', (await userTemplates()).filter((t) => t.id !== id)); }

@@ -12,6 +12,8 @@ export const VERSIONS = [
     license: 'Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles. Licença Creative Commons Atribuição 4.0 Brasil. sites.google.com/site/biblialivre' },
   { id: 'ARC1911', name: 'Almeida Revista e Corrigida 1911', kind: 'bundled', file: 'data/bible/arc1911.json', dir: 'data/bible/arc1911/',
     license: 'Almeida Revista e Corrigida (1911), domínio público. Ortografia atualizada por RomuloCSR (CC0 1.0): github.com/RomuloCSR/biblia-almeida-arc-1911-site' },
+  { id: 'RV1909', name: 'Reina-Valera 1909 (español)', kind: 'bundled', file: 'data/bible/rv1909.json', dir: 'data/bible/rv1909/',
+    license: 'Reina-Valera 1909, dominio público (CC0). Fuente: BibleAquifer/ReinaValera1909.' },
   { id: 'ACF', name: 'Almeida Corrigida Fiel', kind: 'licensed', owner: 'Sociedade Bíblica Trinitariana do Brasil (SBTB)' },
   { id: 'ARA', name: 'Almeida Revista e Atualizada', kind: 'licensed', owner: 'Sociedade Bíblica do Brasil (SBB)' },
   { id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', kind: 'licensed', owner: 'Sociedade Bíblica do Brasil (SBB)' },

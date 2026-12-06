@@ -1,6 +1,6 @@
 // Tela Bíblia: leitura, versões, busca, favoritos, histórico, comparar e inserir no esboço.
 import * as bible from './bible.js';
-import { S, saveSettings, isFav, toggleFav, pushHistory, insertIntoOutline, go } from './ui.js';
+import { S, saveSettings, isFav, toggleFav, pushHistory, insertIntoOutline, go, showXrefs, showOriginal } from './ui.js';
 import { $, esc, openSheet, toast, copyText } from './util.js';
 
 export async function render(view) {
@@ -127,6 +127,8 @@ async function verseActions(b, c, v, ver, el) {
       <button class="btn" data-x="fav">${fav ? '★ Remover dos favoritos' : '☆ Favoritar'}</button>
       <button class="btn" data-x="cmp">⇆ Comparar versões</button>
       <button class="btn primary" data-x="ins">＋ Inserir no esboço</button>
+      <button class="btn" data-x="xref">Referências cruzadas</button>
+      <button class="btn" data-x="orig">Grego / hebraico</button>
       <button class="btn ghost" data-x="copy">Copiar</button></div>`;
   const s = openSheet({ title: `${sigla} · ${ver}`, body, cls: 'pop' });
   s.el.onclick = async (e) => {
@@ -134,6 +136,8 @@ async function verseActions(b, c, v, ver, el) {
     if (x === 'fav') { const on = await toggleFav(b, c, v, ver); el.classList.toggle('fav', on); toast(on ? 'Favoritado' : 'Removido dos favoritos'); s.close(); }
     if (x === 'cmp') { s.close(); compare(ref, ver); }
     if (x === 'ins') { s.close(); insertIntoOutline(ref, ver); }
+    if (x === 'xref') showXrefs(ref, ver);
+    if (x === 'orig') showOriginal(ref);
     if (x === 'copy') copyText(`${sigla} (${ver}) ${el.textContent.replace(/^\d+/, '')}`);
   };
 }

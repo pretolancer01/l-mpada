@@ -3,6 +3,8 @@
 import * as bible from './bible.js';
 import { esc, fmtDate } from './util.js';
 import { eachTopic, presentIds, plain } from './outline.js';
+import { S } from './ui.js';
+const S_nome = () => S.settings?.nome || '';
 
 export async function buildPrint(o, mode, cats) {
   const { hs, rs } = presentIds(o);
@@ -52,7 +54,7 @@ export async function buildPrint(o, mode, cats) {
       }
     }
   }
-  html += `<footer class="pfoot">Lâmpada · ${mode === 'completo' ? 'versão completa' : 'versão limpa'}${o.tipo === 'pulpito' ? ' · esboço de púlpito' : ' · esboço de estudo'}<br>
+  html += `<footer class="pfoot">${S_nome() ? esc(S_nome()) + ' · ' : ''}Lâmpada · ${mode === 'completo' ? 'versão completa' : 'versão limpa'}${o.tipo === 'pulpito' ? ' · esboço de púlpito' : ' · esboço de estudo'}<br>
     <small>Textos bíblicos: Bíblia Livre (BLIVRE), CC BY 4.0 BR · Almeida Revista e Corrigida 1911, domínio público.</small></footer></article>`;
   return html;
 }

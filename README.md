@@ -15,6 +15,33 @@ Bíblia, plano de leitura e esboços de pregação num só lugar. É um app web 
 | **Editor** | Título, texto-base, data, igreja, tema, série; tópicos e sub-tópicos reordenáveis; salvamento automático com “Salvo agora” |
 | **Modo Púlpito** | Tela limpa, fonte grande, claro/escuro, tópico atual destacado, rolagem suave, cronômetro discreto, tela sempre acesa, pedal ou teclado (setas, PageUp/PageDown) e botão para ocultar o que é “só se der tempo” |
 
+### Novidades (v2)
+- **Púlpito:**
+  - tempo-alvo com barra discreta, que fica amarela aos 80% e vermelha ao passar;
+  - tempo gasto em cada tópico, com relatório real × planejado salvo no esboço;
+  - **modo ensaio**, que avança os tópicos sozinho;
+  - texto-base em **tela cheia**.
+- **Estudo:**
+  - **referências cruzadas** (Treasury of Scripture Knowledge, 304 mil referências);
+  - **grego e hebraico** palavra por palavra, com Strong e verbete (STEPBible);
+  - **modelos de esboço**: expositivo, temático, narrativo, introdução–desenvolvimento–apelo e os seus;
+  - botão **✦ versículo** em cada tópico.
+- **Organização:**
+  - **agenda** e **planejar série** (cria os esboços com datas e textos);
+  - **biblioteca de ilustrações**, com aviso de "já usada nesta igreja";
+  - **etiquetas** e **filtros** por livro, igreja, etiqueta e período;
+  - **lixeira** de 30 dias.
+- **Dados seguros:**
+  - backup com lembrete, compartilhado pelo celular (Drive, Gmail, WhatsApp);
+  - **backup protegido por senha** (AES-256);
+  - **sincronização** celular ⇄ tablet por mescla: vale a versão mais recente de cada esboço.
+- **Acabamento:**
+  - apresentação no primeiro uso com esboço de exemplo;
+  - nome do pastor na saudação e no PDF;
+  - tamanho do texto do app e **alto contraste**;
+  - **compartilhar esboço como modelo** (sem anotações);
+  - **interface em espanhol**, com a **Reina-Valera 1909**.
+
 ### Regras centrais
 - **Texto de referência:** o esboço mostra só a sigla (`Tg 2:19`). Ao tocar nela, abre uma janela por cima do esboço com o versículo completo, a versão e o botão **Abrir na Bíblia**. O **X** fecha e volta ao mesmo ponto da leitura. Isso vale para o texto-base e para qualquer referência do esboço.
 - **Destaques com popup:** selecione uma palavra ou trecho, toque em **Destacar** e escolha a categoria/cor. As categorias são editáveis: amarelo (palavra-chave), verde (versículo), azul (ilustração), rosa (apelo/aplicação) e roxo (explicação/original). Cada destaque tem título, mini-anotação, versículos relacionados e a opção “só falar se der tempo”. Tocar no destaque abre o popup, tanto no editor quanto no Púlpito.
@@ -47,6 +74,7 @@ O índice já está incluído. Só gere de novo se trocar o texto-base. Leva ~5 
 |---|---|
 | **BLIVRE**: Bíblia Livre | Incluída. © Diego Santos, Mario Sérgio e Marco Teles, [CC BY 4.0 BR](http://creativecommons.org/licenses/by/4.0/br/). Fonte do JSON: [eversondeveloper/bibialivrejson](https://github.com/eversondeveloper/bibialivrejson). Adaptação: no Sl 119 foram removidos os títulos acrósticos (Alef, Bete…) colados no 1º versículo de cada estrofe. |
 | **ARC1911**: Almeida Revista e Corrigida 1911 | Incluída. Texto de 1911 em domínio público, com ortografia atualizada para o português do Brasil por [RomuloCSR/biblia-almeida-arc-1911-site](https://github.com/RomuloCSR/biblia-almeida-arc-1911-site) (CC0 1.0). Mesmo estilo da família Almeida usada nas igrejas. Permite **comparar versões** sem licença paga. |
+| **RV1909**: Reina-Valera 1909 (español) | Incluída. Domínio público (CC0), via [BibleAquifer/ReinaValera1909](https://github.com/BibleAquifer/ReinaValera1909). |
 | **ACF**: Almeida Corrigida Fiel | Direitos da SBTB. Não incluída. |
 | **ARA**: Almeida Revista e Atualizada | Direitos da SBB. Não incluída. |
 | **NTLH**: Nova Tradução na Linguagem de Hoje | Direitos da SBB. Não incluída. |
@@ -61,6 +89,15 @@ Para converter outro texto **livre** para o formato do app:
 ```bash
 node scripts/convert-bible.mjs entrada.json TB "Tradução Brasileira" "Domínio público"
 ```
+
+## Dados de estudo
+| Dado | Fonte | Licença | Script |
+|---|---|---|---|
+| Referências cruzadas (`data/xref/`) | Treasury of Scripture Knowledge via [CrossReferences.org](https://github.com/CrossReferences-org/bible-cross-references) | CC BY 4.0 | `python3 scripts/build-xref.py crossreferences_kjv.tsv` |
+| Grego/hebraico e léxico (`data/original/`) | [STEPBible.org](https://github.com/STEPBible/STEPBible-Data): TAHOT, TAGNT, TBESH, TBESG (Tyndale House) | CC BY 4.0 | `python3 scripts/build-original.py <pasta STEPBible-Data>` |
+| Reina-Valera 1909 | [BibleAquifer](https://github.com/BibleAquifer/ReinaValera1909) | CC0 | `python3 scripts/usfm-to-lampada.py <pasta usfm> RV1909 …` |
+
+Os sentidos das palavras gregas e hebraicas estão em inglês: é o que a fonte livre oferece. Todos os arquivos são divididos por livro e só são baixados quando usados.
 
 ## Instalação
 
@@ -147,6 +184,9 @@ O texto dos tópicos é HTML limpo (`sanitize`): `<mark data-h>` liga a palavra 
 - Esboços pessoais e backups (`lampada-backup-*.json`, `*.pdf`). Os esboços vivem nos dados do app.
 
 ## Próximos passos sugeridos
+- Sentidos do léxico em português (tradução dos ~14 mil verbetes breves)
+- Siglas dos livros em espanhol na interface em espanhol (hoje as siglas seguem o padrão português)
+
 1. Licenciar ACF/ARA/NTLH/NVI (SBTB, SBB, Biblica)
 2. Tempo por tópico no Modo Púlpito (ensaio)
 3. Aviso discreto de tempo alvo por tópico

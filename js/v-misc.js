@@ -4,23 +4,28 @@ import * as outline from './outline.js';
 import * as plan from './plan.js';
 import * as store from './store.js';
 import * as sug from './suggest.js';
-import { S, go, saveSettings, applyTheme } from './ui.js';
+import { S, go, saveSettings, applyTheme, loadState } from './ui.js';
+import * as backup from './backup.js';
+import { setLang } from './i18n.js';
 import { newOutline } from './v-outline.js';
-import { $, esc, toast, fmtDate, todayISO, ask, openSheet, copyText } from './util.js';
+import { $, esc, toast, fmtDate, todayISO, ask, openSheet, copyText, promptText, shareFile } from './util.js';
 import { APP_VERSION, APP_DATE } from './version.js';
 
 // =====================================================================
 // Início
 // =====================================================================
 export async function home(view) {
-  const outs = (await outline.list()).filter((o) => !o.arquivado).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 4);
+  const outsAll = await outline.list();
+  const outs = outsAll.filter((o) => !o.arquivado).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 4);
+  const bk = await backup.status();
   const h = S.history[0];
   const ps = await plan.state(); const p = plan.PLANS.find((x) => x.id === ps.id) || plan.PLANS[0];
   const days = plan.days(p); const ti = Math.min(days.length - 1, plan.todayIndex(ps)); const today = days[ti];
   const doneCh = Object.keys(ps.done).length; const totalCh = days.reduce((a, d) => a + d.capitulos.length, 0);
   const hour = new Date().getHours();
   view.innerHTML = `<section class="home">
-    <p class="hello">${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}, pastor.</p>
+    <p class="hello">${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}, ${esc(S.settings.nome || 'pastor')}.</p>
+    ${bk.due && outsAll.length ? `<div class="card warn bkwarn"><p><b>${bk.last ? `Seu último backup foi há ${bk.days} dias.` : 'Você ainda não fez backup dos esboços.'}</b> Eles ficam só neste aparelho.</p><div class="row wrap"><button class="btn primary sm" data-backup>Fazer backup</button><button class="btn ghost sm" data-later>Depois</button></div></div>` : ''}
     <div class="quick"><button class="btn primary big" data-new="estudo">＋ Novo esboço de estudo</button><button class="btn big" data-new="pulpito">＋ Novo de púlpito</button></div>
     <div class="cards">
       <article class="card"><h3>Últimos esboços</h3>
@@ -35,8 +40,10 @@ export async function home(view) {
         <div class="row wrap">${today.capitulos.map((x) => `<button class="chip-ch ${ps.done[plan.key(x)] ? 'done' : ''}" data-read="${x.b}.${x.c}">${esc(bible.BOOKS[x.b].abbr)} ${x.c}</button>`).join('')}</div>
         <button class="btn ghost sm" data-go="plano">Ver plano</button></article>
     </div></section>`;
-  view.onclick = (e) => {
+  view.onclick = async (e) => {
     const n = e.target.closest('[data-new]'); if (n) return newOutline(n.dataset.new);
+    if (e.target.closest('[data-backup]')) { const r = await shareFile(`lampada-backup-${todayISO()}.json`, JSON.stringify(await backup.snapshot()), 'Backup do Lâmpada'); if (r === 'shared' || r === 'download') { await backup.markDone(); toast('Backup feito ✓'); home(view); } return; }
+    if (e.target.closest('[data-later]')) { await backup.markDone(); e.target.closest('.bkwarn').remove(); return; }
     const o = e.target.closest('[data-o]'); if (o) return go('esboco-' + o.dataset.o);
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     const r = e.target.closest('[data-read]');
@@ -98,10 +105,22 @@ export async function settings(view) {
   const ai = await sug.settings();
   const statuses = {}; for (const v of bible.VERSIONS) statuses[v.id] = await bible.status(v.id);
   const dev = await store.get('index:device');
+  const bk = await backup.status();
   const stLabel = { ok: 'incluída (texto livre)', imported: 'importada neste aparelho', api: 'conectada por API', missing: 'não instalada · requer licença' };
   view.innerHTML = `<section class="settings">
-    <article class="card"><h3>Aparência</h3>
-      <div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button data-theme="${k}" class="${S.settings.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div></article>
+    <article class="card"><h3>Idioma · Idioma</h3>
+      <div class="seg">${[['pt', 'Português'], ['es', 'Español']].map(([k, l]) => `<button data-lang="${k}" class="${(S.settings.lang || 'pt') === k ? 'on' : ''}" lang="${k}">${l}</button>`).join('')}</div>
+      <p class="small muted">Em espanhol, a Bíblia padrão passa a ser a Reina-Valera 1909 (domínio público). A sugestão de versículos entende frases em espanhol pelo modelo local.</p></article>
+
+    <article class="card"><h3>Você</h3>
+      <label>Nome (aparece na saudação e no PDF)<input class="inp" data-nome value="${esc(S.settings.nome || '')}" placeholder="Ex.: Pr. João" autocomplete="name"></label></article>
+
+    <article class="card"><h3>Aparência e acessibilidade</h3>
+      <div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button data-theme="${k}" class="${S.settings.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <p class="small muted">Tamanho do texto do aplicativo</p>
+      <div class="seg">${[[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muito grande']].map(([k, l]) => `<button data-scale="${k}" class="${(S.settings.uiScale || 1) === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <label class="check"><input type="checkbox" data-contrast ${S.settings.highContrast ? 'checked' : ''}> Alto contraste (textos e bordas mais fortes)</label>
+      <p class="small muted">No Modo Púlpito, a letra se ajusta com A− e A+, e os dois temas já usam contraste máximo.</p></article>
 
     <article class="card"><h3>Versões bíblicas</h3>
       <p class="small">O Lâmpada traz duas versões livres: a <b>Bíblia Livre</b> e a <b>Almeida Revista e Corrigida 1911</b> (domínio público, ortografia atualizada). ACF, ARA, NTLH e NVI têm <b>direitos autorais</b>, por isso o app não traz esses textos. Para usá-las, importe um arquivo que você tenha licença para usar, ou conecte uma API autorizada. Esse conteúdo fica <b>só neste aparelho</b> e nunca vai para o repositório.</p>
@@ -131,14 +150,22 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
         <label>Modelo<input class="inp" data-ck="cloudModel" value="${esc(ai.cloudModel)}" placeholder="gpt-4o-mini"></label>
         <label>Chave de API<input class="inp" type="password" data-ck="cloudKey" value="${esc(ai.cloudKey)}" autocomplete="off"></label></div></article>
 
-    <article class="card"><h3>Backup</h3>
-      <p class="small">Seus esboços ficam guardados neste aparelho. Faça backup de vez em quando.</p>
-      <div class="row wrap"><button class="btn sm" data-exp>Exportar backup</button><label class="btn sm ghost">Importar backup<input type="file" accept=".json" data-bimp hidden></label></div></article>
+    <article class="card" id="backup"><h3>Backup e sincronização</h3>
+      <p class="small">Seus esboços ficam guardados <b>neste aparelho</b>. O backup gera um arquivo que você envia para onde quiser (Google Drive, e-mail, WhatsApp). Para usar no celular e no tablet, envie o backup de um e abra no outro: o Lâmpada <b>mescla</b> os dois, mantendo a versão mais recente de cada esboço.</p>
+      <p class="small muted" data-bkst>${bk.last ? `Último backup: ${new Date(bk.last).toLocaleDateString(document.documentElement.lang || 'pt-BR')} (há ${bk.days} dia${bk.days === 1 ? '' : 's'})` : 'Nenhum backup feito ainda.'}</p>
+      <div class="actions">
+        <button class="btn primary" data-bk="plain">Fazer backup agora</button>
+        <button class="btn" data-bk="enc">Backup protegido por senha<small>criptografado (AES-256): ideal para nuvem e para sincronizar</small></button>
+        <label class="btn ghost">Abrir backup / sincronizar de outro aparelho<input type="file" accept=".json,.lampada,application/json" data-bimp hidden></label>
+      </div>
+      <label class="row small" style="margin-top:10px">Lembrar de fazer backup a cada
+        <select class="inp" data-bkdays style="width:auto">${[[0, 'nunca'], [3, '3 dias'], [7, '7 dias'], [14, '14 dias'], [30, '30 dias']].map(([v, l]) => `<option value="${v}" ${+(S.settings.backupDays ?? 7) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></article>
 
     <article class="card"><h3>Sobre</h3>
       <p class="small"><b>Lâmpada</b> · “Lâmpada para os meus pés é a tua palavra” (Sl 119:105).<br>Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, licença Creative Commons Atribuição 4.0 Brasil.<br>Almeida Revista e Corrigida 1911, domínio público; ortografia atualizada por RomuloCSR (CC0).<br>
       Sem rede social, sem anúncios, sem rastreamento.</p>
-      <p class="small muted">Versão ${esc(APP_VERSION)} · ${esc(fmtDate(APP_DATE))}</p></article>
+      <p class="small muted">Versão ${esc(APP_VERSION)} · ${esc(fmtDate(APP_DATE))}</p>
+      <button class="btn sm ghost" data-tour>Ver a apresentação de novo</button></article>
   </section>`;
 
   fetch(sug.MODEL.indexMeta).then((r) => r.ok).catch(() => false).then((ok) => { const el = $('[data-semst]', view); if (el) el.textContent = el.textContent.replace('verificando…', ok ? 'encontrado' : 'não encontrado'); });
@@ -147,6 +174,16 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
   view.onclick = async (e) => {
     const t = e.target.closest('[data-theme]');
     if (t) { S.settings.theme = t.dataset.theme; saveSettings(); applyTheme(); return settings(view); }
+    const lg = e.target.closest('[data-lang]');
+    if (lg) {
+      const l = lg.dataset.lang; if (l === (S.settings.lang || 'pt')) return;
+      S.settings.lang = l;
+      if (l === 'es' && S.settings.version === 'BLIVRE') S.settings.version = 'RV1909';
+      if (l === 'pt' && S.settings.version === 'RV1909') S.settings.version = 'BLIVRE';
+      saveSettings(); setLang(l); return settings(view);
+    }
+    const sc = e.target.closest('[data-scale]'); if (sc) { S.settings.uiScale = +sc.dataset.scale; saveSettings(); applyTheme(); return settings(view); }
+    if (e.target.closest('[data-tour]')) { await store.del('onboarded'); try { localStorage.removeItem('lampada:noWelcome'); } catch {} return import('./welcome.js').then((m) => m.maybeWelcome()); }
     const api = e.target.closest('[data-api]'); if (api) return apiSheet(api.dataset.api, () => settings(view));
     const rmv = e.target.closest('[data-rmv]');
     if (rmv && await ask(`Remover ${rmv.dataset.rmv} deste aparelho?`, { ok: 'Remover', danger: true })) { await bible.removeVersion(rmv.dataset.rmv); return settings(view); }
@@ -168,12 +205,17 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       try { const done = await sug.buildDeviceIndex((m) => (st.textContent = m)); st.textContent = done ? 'Índice pronto ✓' : 'Pausado. Toque em Continuar depois.'; }
       catch (err) { st.textContent = 'Não foi possível: ' + err.message; }
     }
-    if (e.target.closest('[data-exp]')) {
-      const data = JSON.stringify(await store.exportAll());
-      const blob = new Blob([data], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lampada-backup-${todayISO()}.json`;
-      document.body.append(a); a.click(); a.remove();
-      openSheet({ title: 'Backup', body: '<p class="small">Se o download não começou (algumas prévias bloqueiam), copie o conteúdo e guarde num arquivo .json.</p><button class="btn" data-cp>Copiar backup</button>' }).el.onclick = (ev) => { if (ev.target.closest('[data-cp]')) copyText(data); };
+    const bkb = e.target.closest('[data-bk]');
+    if (bkb) {
+      let snap = await backup.snapshot(), name = `lampada-backup-${todayISO()}`;
+      if (bkb.dataset.bk === 'enc') {
+        const p1 = await promptText('Crie uma senha para o backup', { placeholder: 'mínimo 6 caracteres', ok: 'Continuar', password: true }); if (!p1) return;
+        if (p1.length < 6) return toast('Use pelo menos 6 caracteres');
+        const p2 = await promptText('Repita a senha', { ok: 'Criar backup', password: true }); if (p2 !== p1) return toast('As senhas não conferem');
+        snap = await backup.encrypt(snap, p1); name += '-protegido';
+      }
+      const r = await shareFile(name + '.json', JSON.stringify(snap), 'Backup do Lâmpada');
+      if (r === 'shared' || r === 'download') { await backup.markDone(); toast('Backup feito ✓'); settings(view); }
     }
   };
   view.onchange = async (e) => {
@@ -185,9 +227,16 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
     }
     if (d.bimp) {
       const f = e.target.files[0]; if (!f) return;
-      try { await store.importAll(JSON.parse(await f.text())); toast('Backup restaurado'); location.reload(); }
-      catch (err) { toast(err.message, 4000); }
+      try {
+        let snap = JSON.parse(await f.text());
+        if (snap.enc) { const p = await promptText('Senha do backup', { ok: 'Abrir', password: true }); if (!p) return; snap = await backup.decrypt(snap, p); }
+        const r = await backup.merge(snap);
+        await loadState(); toast(`Sincronizado: ${r.novos} novos, ${r.atualizados} atualizados`, 3500); settings(view);
+      } catch (err) { toast(err.message, 4000); }
     }
+    if (d.nome !== undefined) { S.settings.nome = e.target.value.trim(); saveSettings(); toast('Nome salvo'); }
+    if (d.contrast !== undefined) { S.settings.highContrast = e.target.checked; saveSettings(); applyTheme(); }
+    if (d.bkdays !== undefined) { S.settings.backupDays = +e.target.value; saveSettings(); }
     if (d.cc !== undefined) { S.cats[+d.cc].cor = e.target.value; await outline.saveCategories(S.cats); }
     if (d.cn !== undefined) { S.cats[+d.cn].nome = e.target.value || 'Sem nome'; await outline.saveCategories(S.cats); }
     if (d.sem !== undefined) { ai.semantic = e.target.checked; await saveAi(); sug.resetSemantic(); }

@@ -6,6 +6,7 @@ import * as vb from './v-bible.js';
 import * as vo from './v-outline.js';
 import * as vm from './v-misc.js';
 import * as sug from './suggest.js';
+import { setLang } from './i18n.js';
 import { $, $$, closeTopSheet, sheetOpen, toast } from './util.js';
 
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
@@ -42,13 +43,16 @@ async function route() {
 
 async function boot() {
   await Promise.all([loadState(), bible.init()]);
+  setLang(S.settings.lang || 'pt');
   $('#boot')?.remove();
+  import('./outline.js').then((m) => m.purgeTrash()).catch(() => {});
   // A Bíblia completa (para busca e IA) é preparada só quando o aparelho estiver ocioso; a leitura usa um livro por vez
   setTimeout(() => idle(() => sug.warmup()), 2000); // prepara busca e sugestões no processo paralelo
   store.askPersist();
   $('#back').onclick = () => { history.length > 1 ? history.back() : (location.hash = $('#back').dataset.to); };
   window.addEventListener('hashchange', route);
-  route();
+  await route();
+  import('./welcome.js').then((m) => m.maybeWelcome()).catch(() => {});
   registerSW();
 }
 boot();

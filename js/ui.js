@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as bible from './bible.js';
 import * as outline from './outline.js';
-import { $, esc, openSheet, toast, hhmm, historySettled } from './util.js';
+import { $, esc, openSheet, toast, hhmm, historySettled, copyText } from './util.js';
 
 export const S = { settings: null, cats: [], favorites: [], history: [] };
 
@@ -15,8 +15,11 @@ export async function loadState() {
 }
 export const saveSettings = () => store.set('settings', S.settings);
 export function applyTheme() {
-  const t = S.settings.theme;
-  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  const t = S.settings.theme, root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme'); else root.dataset.theme = t;
+  // Acessibilidade: tamanho do texto da interface e alto contraste
+  root.style.setProperty('--z', String(S.settings.uiScale || 1));
+  root.toggleAttribute('data-contrast', !!S.settings.highContrast);
 }
 export const go = (hash) => historySettled().then(() => { if (location.hash === '#' + hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; });
 
@@ -62,9 +65,12 @@ export async function showVerse(ref, versao, sigla) {
     body.innerHTML = `<p class="vp-ref">${esc(sigla || bible.fmtRef(ref))} <span class="tag">${esc(ver)}</span></p>
       <div class="vp-text">${(vs || []).map((v) => `${vs.length > 1 ? `<sup>${v.n}</sup>` : ''}${esc(v.t)}`).join(' ')}</div>${note}
       <div class="row wrap"><label class="sel">Versão <select class="inp">${avail.map((id) => `<option ${id === ver ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
-      <button class="btn primary grow" data-open>Abrir na Bíblia</button></div>`;
+      <button class="btn primary grow" data-open>Abrir na Bíblia</button></div>
+      <div class="row wrap study"><button class="btn sm" data-xref>Referências cruzadas</button><button class="btn sm" data-orig>Grego / hebraico</button></div>`;
     $('select', body).onchange = (e) => render(e.target.value);
     $('[data-open]', body).onclick = () => { s.close(); S.settings.pos = { b: ref.b, c: ref.c, hl: ref.vs[0] || 0 }; S.settings.version = ver; saveSettings(); go('biblia'); };
+    $('[data-xref]', body).onclick = () => showXrefs(ref, ver);
+    $('[data-orig]', body).onclick = () => showOriginal(ref);
   };
   const s = openSheet({ title: sigla || bible.fmtRef(ref), body, cls: 'pop' });
   await render(versao);
@@ -157,4 +163,76 @@ export async function insertIntoOutline(ref, versao) {
     const b = e.target.closest('[data-o]'); if (!b) return;
     step2(await outline.load(b.dataset.o));
   };
+}
+
+// ---------- Estudo: referências cruzadas e texto original ----------
+const dataCache = new Map();
+function bookData(kind, b) {
+  const url = `data/${kind}/${String(b + 1).padStart(2, '0')}.json`;
+  if (!dataCache.has(url)) { const j = fetch(url).then((r) => { if (!r.ok) throw new Error('Dados indisponíveis'); return r.json(); }); j.catch(() => dataCache.delete(url)); dataCache.set(url, j); }
+  return dataCache.get(url);
+}
+
+// Referências cruzadas do Treasury of Scripture Knowledge (CrossReferences.org, CC BY 4.0)
+export async function showXrefs(ref, versao = S.settings.version) {
+  const v = ref.vs[0] || 1;
+  const body = document.createElement('div');
+  body.innerHTML = '<p class="muted">Carregando…</p>';
+  const s = openSheet({ title: `Referências de ${bible.fmtRef({ b: ref.b, c: ref.c, vs: [v] })}`, body, wide: true });
+  let list = [];
+  try { list = String((await bookData('xref', ref.b))[`${ref.c}:${v}`] || '').split(';').filter(Boolean); }
+  catch { body.innerHTML = '<p class="muted">Não foi possível carregar (sem internet na primeira vez?).</p>'; return s; }
+  if (!list.length) { body.innerHTML = '<p class="muted">Nenhuma referência cruzada para este versículo.</p>'; return s; }
+  const show = Math.min(list.length, 40);
+  body.innerHTML = `<p class="small muted">${list.length} referência(s) · Treasury of Scripture Knowledge</p><div class="xlist"></div>
+    ${list.length > show ? `<p class="small muted">Mostrando ${show}.</p>` : ''}<p class="credit">Fonte: Treasury of Scripture Knowledge via CrossReferences.org (CC BY 4.0).</p>`;
+  const box = $('.xlist', body);
+  for (const sig of list.slice(0, show)) {
+    const r = bible.parseRef(sig); if (!r) continue;
+    const row = document.createElement('button'); row.className = 'item'; row.dataset.sig = sig;
+    row.innerHTML = `<b>${esc(sig)}</b><span class="muted">…</span>`;
+    box.append(row);
+    bible.verses(versao, { ...r, vs: r.vs.slice(0, 3) }).catch(() => null).then(async (vs) => {
+      if (!vs) vs = await bible.verses('BLIVRE', { ...r, vs: r.vs.slice(0, 3) });
+      row.querySelector('span').textContent = (vs || []).map((x) => x.t).join(' ').slice(0, 180);
+    });
+  }
+  box.onclick = (e) => { const it = e.target.closest('[data-sig]'); if (it) { const r = bible.parseRef(it.dataset.sig); if (r) showVerse(r, versao, it.dataset.sig); } };
+  return s;
+}
+
+// Texto original palavra por palavra (STEPBible, CC BY 4.0)
+export async function showOriginal(ref) {
+  const nums = (ref.vs.length ? ref.vs : [1]).slice(0, 4);
+  const heb = ref.b < 39;
+  const body = document.createElement('div'); body.innerHTML = '<p class="muted">Carregando…</p>';
+  const s = openSheet({ title: `${heb ? 'Hebraico' : 'Grego'} · ${bible.fmtRef({ b: ref.b, c: ref.c, vs: nums })}`, body, wide: true });
+  let d;
+  try { d = await bookData('original', ref.b); } catch { body.innerHTML = '<p class="muted">Não foi possível carregar (sem internet na primeira vez?).</p>'; return s; }
+  body.innerHTML = nums.map((n) => {
+    const ws = d[`${ref.c}:${n}`] || [];
+    return `${nums.length > 1 ? `<p class="small muted">Versículo ${n}</p>` : ''}<div class="orig ${heb ? 'heb' : 'grk'}">${ws.map((w) => `<button class="ow" data-s="${esc(w[2])}"><span class="o" lang="${heb ? 'he' : 'grc'}">${esc(w[0])}</span><span class="tr">${esc(w[1])}</span><span class="gl">${esc(w[3])}</span><span class="sn">${esc(w[2].replace(/^([GH])0*/, '$1'))}</span></button>`).join('') || '<p class="muted">Sem dados para este versículo.</p>'}</div>`;
+  }).join('') + '<p class="small muted">Toque numa palavra para ver o verbete. Sentidos em inglês (fonte livre).</p><p class="credit">Dados: STEPBible.org (Tyndale House, CC BY 4.0) — TAHOT, TAGNT, TBESH, TBESG.</p>';
+  body.onclick = (e) => { const w = e.target.closest('[data-s]'); if (w) showLexicon(w.dataset.s); };
+  return s;
+}
+
+export async function showLexicon(strong) {
+  const base = strong.slice(0, 5); const chunk = strong[0] + String(Math.floor(+base.slice(1) / 100)).padStart(2, '0');
+  const url = `data/original/lex/${chunk}.json`;
+  if (!dataCache.has(url)) { const j = fetch(url).then((r) => r.json()); j.catch(() => dataCache.delete(url)); dataCache.set(url, j); }
+  let e;
+  try { const lex = await dataCache.get(url); e = lex[strong] || lex[base] || lex[base + 'G'] || Object.entries(lex).find(([k]) => k.startsWith(base))?.[1]; } catch {}
+  const label = strong.replace(/^([GH])0*/, '$1');
+  if (!e) return openSheet({ title: label, body: '<p class="muted">Verbete não encontrado.</p>' });
+  const [lemma, tr, gloss, def, n] = e;
+  const txt = `${lemma} (${tr}) — ${label}: ${gloss}`;
+  const s = openSheet({ title: `${lemma} · ${label}`, cls: 'pop', body: `
+    <p class="lex-head"><span class="o" lang="${strong[0] === 'H' ? 'he' : 'grc'}">${esc(lemma)}</span> <i>${esc(tr)}</i></p>
+    <p><b>${esc(gloss)}</b>${n ? ` · ocorre ${n} vez${n > 1 ? 'es' : ''} na Bíblia` : ''}</p>
+    ${def ? `<details><summary class="small">Definição completa (inglês)</summary><p class="small">${esc(def)}</p></details>` : ''}
+    <div class="row end"><button class="btn" data-cp>Copiar para a anotação</button></div>
+    <p class="credit">STEPBible.org (CC BY 4.0)</p>` });
+  s.el.querySelector('[data-cp]').onclick = () => copyText(txt);
+  return s;
 }

@@ -13,6 +13,7 @@ export const MODEL = {
 const BUNDLED = {
   BLIVRE: new URL('../data/bible/blivre.json', import.meta.url).href,
   ARC1911: new URL('../data/bible/arc1911.json', import.meta.url).href,
+  RV1909: new URL('../data/bible/rv1909.json', import.meta.url).href,
 };
 
 // ---------- Textos completos ----------
