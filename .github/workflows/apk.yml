@@ -44,7 +44,7 @@ jobs:
       - name: Montar e assinar o APK completo
         if: env.CHAVE != ''
         run: |
-          npm install --no-save --no-audit --no-fund @huggingface/transformers@3.5.1
+          npm install --no-save --no-audit --no-fund --ignore-scripts @huggingface/transformers@3.5.1
           M=modelo/Xenova/multilingual-e5-small; mkdir -p $M/onnx
           for f in config.json tokenizer.json tokenizer_config.json special_tokens_map.json onnx/model_quantized.onnx; do
             curl -fsSL --retry 3 -o $M/$f https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/$f
