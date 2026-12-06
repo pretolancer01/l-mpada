@@ -67,7 +67,7 @@ boot();
 
 // ---------- Atualizações (service worker) ----------
 function registerSW() {
-  if (isNative) return; // no APK tudo já vem dentro do app
+  if (isNative) return apkUpdates(); // no APK tudo já vem dentro do app; versões novas vêm do GitHub
   if (!('serviceWorker' in navigator) || !window.isSecureContext || window.self !== window.top) return;
   let wantReload = false; // só recarrega quando o usuário pediu a atualização (nunca no meio do uso)
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (wantReload) { wantReload = false; location.reload(); } });
@@ -84,13 +84,24 @@ function registerSW() {
   }).catch(() => {});
 }
 
-function updateBanner(apply) {
+// APK: ao abrir (e ao voltar para o app), procura versão nova no GitHub
+function apkUpdates() {
+  const run = (forcar) => import('./atualizar.js').then(async (m) => {
+    const u = await m.procurar({ forcar }); if (!u?.nova) return;
+    updateBanner(() => { if (m.baixar(u)) toast('Baixando a atualização… Quando terminar, toque em Instalar.', 5000); }, `Nova versão do Lâmpada disponível (${u.mb} MB).`, 'Baixar e instalar');
+  }).catch(() => {});
+  setTimeout(() => run(false), 6000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(false); });
+  window.addEventListener('lampada:apk', (e) => { if (e.detail === 'erro') document.getElementById('updbar')?.remove(); if (e.detail === 'instalar') document.getElementById('updbar')?.remove(); });
+}
+
+export function updateBanner(apply, texto = 'Nova versão do Lâmpada disponível.', botao = 'Atualizar') {
   if (document.getElementById('updbar')) return;
   const show = () => {
     if (document.body.classList.contains('immersive')) return setTimeout(show, 5000); // não interrompe o Modo Púlpito
     const bar = document.createElement('div');
     bar.id = 'updbar'; bar.setAttribute('role', 'status');
-    bar.innerHTML = '<span>Nova versão do Lâmpada disponível.</span><button class="btn sm primary">Atualizar</button><button class="icon sm" aria-label="Depois">✕</button>';
+    bar.innerHTML = `<span>${texto}</span><button class="btn sm primary">${botao}</button><button class="icon sm" aria-label="Depois">✕</button>`;
     bar.querySelector('.primary').onclick = () => { bar.querySelector('.primary').textContent = 'Atualizando…'; window.dispatchEvent(new Event('lampada:flush')); setTimeout(apply, 150); };
     bar.querySelector('.icon').onclick = () => bar.remove();
     document.body.append(bar);

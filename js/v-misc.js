@@ -185,6 +185,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       <p class="small"><b>Lâmpada</b> · “Lâmpada para os meus pés é a tua palavra” (Sl 119:105).<br>Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, licença Creative Commons Atribuição 4.0 Brasil.<br>Almeida Revista e Corrigida 1911, domínio público; ortografia atualizada por RomuloCSR (CC0).<br>
       Sem rede social, sem anúncios, sem rastreamento.</p>
       <p class="small muted">Versão ${esc(APP_VERSION)} · ${esc(fmtDate(APP_DATE))}</p>
+      <p class="only-native" style="padding:0;border:0;background:none"><button class="btn sm" data-apkup>Procurar atualização do app</button></p>
       <button class="btn sm ghost" data-tour>Ver a apresentação de novo</button></article>
   </section>`;
 
@@ -230,6 +231,16 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       try { const r = await gdrive.syncNow({ interactive: true }); await loadState(); st.textContent = `Sincronizado agora ✓ (${r.novos} novos, ${r.atualizados} atualizados)`; }
       catch (err) { st.textContent = err.message === 'need-login' ? 'Toque de novo para entrar com o Google.' : 'Não foi possível: ' + err.message; }
       return;
+    }
+    if (e.target.closest('[data-apkup]')) {
+      const btn = e.target.closest('[data-apkup]'); btn.disabled = true; btn.textContent = 'Procurando…';
+      try {
+        const m = await import('./atualizar.js'); const u = await m.procurar({ forcar: true });
+        if (!u) toast('Sem internet agora. Tente de novo mais tarde.');
+        else if (!u.nova) toast('Você já tem a versão mais recente ✓');
+        else if (await ask(`Nova versão disponível (${u.mb} MB). Baixar e instalar agora? Seus esboços continuam no app.`, { ok: 'Baixar e instalar' })) { m.baixar(u); toast('Baixando… Quando terminar, toque em Instalar.', 5000); }
+      } catch (err) { toast(err.message || 'Não foi possível procurar agora.'); }
+      btn.disabled = false; btn.textContent = 'Procurar atualização do app'; return;
     }
     if (e.target.closest('[data-gout]')) { gdrive.signOut(); toast('Desconectado do Google Drive'); return; }
     const bkb = e.target.closest('[data-bk]');
