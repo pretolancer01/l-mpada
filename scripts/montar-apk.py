@@ -145,7 +145,9 @@ def main():
     itens = []
     with zipfile.ZipFile(a.casca) as z:
         for info in z.infolist():
-            if info.filename.startswith('META-INF/') or info.filename.startswith('assets/www/'):
+            n = info.filename
+            assinatura_antiga = n.startswith('META-INF/') and (n.endswith(('.SF', '.RSA', '.DSA', '.EC')) or n == 'META-INF/MANIFEST.MF')
+            if assinatura_antiga or n.startswith('assets/www/') or info.is_dir():
                 continue
             itens.append((info.filename, z.read(info)))
     # AndroidManifest primeiro, como o Android espera de costume

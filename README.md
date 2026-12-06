@@ -4,13 +4,14 @@
 
 <br>
 
-![Versão](https://img.shields.io/badge/versão-2.1-ff7a1a?labelColor=1c1a17)
-![App instalável](https://img.shields.io/badge/app-instalável%20(PWA)-ffd43b?labelColor=1c1a17)
+![Versão](https://img.shields.io/badge/versão-2.2-ff7a1a?labelColor=1c1a17)
+![Android](https://img.shields.io/badge/Android-APK%20offline-ffd43b?labelColor=1c1a17)
 ![Offline](https://img.shields.io/badge/funciona-sem%20internet-ff7a1a?labelColor=1c1a17)
 ![IA local](https://img.shields.io/badge/IA-no%20próprio%20celular-f6f1e6?labelColor=1c1a17)
 ![Licença](https://img.shields.io/badge/código-MIT-f6f1e6?labelColor=1c1a17)
 
-**[Abrir o app](https://pretolancer01.github.io/l-mpada/)** ·
+**[⬇ Baixar para Android (APK)](https://github.com/pretolancer01/l-mpada/releases/latest/download/Lampada.apk)** ·
+**[Abrir no navegador](https://pretolancer01.github.io/l-mpada/)** ·
 [Como usar](docs/GUIA-DE-USO.md) ·
 [Arquitetura](#desempenho-e-offline) ·
 [Dados e licenças](#dados-de-estudo) ·
@@ -179,6 +180,19 @@ npm start              # abre em http://localhost:8080
 
 No GitHub Pages funcionam o PDF (impressão do sistema), a IA local e o salvamento permanente no aparelho. O plano gratuito do GitHub exige repositório **público** para o Pages. Os esboços continuam privados, porque ficam só no aparelho.
 
+## App Android (APK)
+
+**[Baixar Lampada.apk](https://github.com/pretolancer01/l-mpada/releases/latest/download/Lampada.apk)** (Android 8+, ~175 MB). Tudo vem dentro do app, então ele funciona sem internet desde a primeira abertura: Bíblias, referências cruzadas, hebraico/grego, introduções, índice de versículos, **modelo de IA local** (multilingual-e5-small) e o motor Transformers.js/ONNX.
+
+Como é montado (sem Android SDK na máquina):
+
+1. `android/` é uma casca nativa em Java: um WebView que serve `assets/www` em `https://appassets.androidplatform.net/` e oferece uma ponte (`js/native.js`) para PDF (impressão do Android), compartilhar arquivos e textos, copiar, tela acesa no púlpito, seletor de arquivos e botão voltar.
+2. O workflow **APK Android** compila a casca a cada mudança em `android/`.
+3. `scripts/montar-apk.py` junta a casca com o app, os dados, a biblioteca e o modelo, e assina com APK Signature Scheme v2.
+4. Com o segredo `LAMPADA_CHAVE_PEM` cadastrado no repositório (Settings › Secrets and variables › Actions), o mesmo workflow publica o APK completo sozinho. O certificado público fica em `assinatura/certificado-lampada.der`. **Sempre use a mesma chave**: só assim o Android aceita atualizar o app sem apagar os esboços.
+
+No APK, a sincronização com o Google Drive fica oculta (o login do Google não funciona dentro de WebView); use o backup criptografado e escolha Drive na tela de compartilhar.
+
 ## Desempenho e offline
 
 Medido num celular virtual (Pixel 7, CPU 4× mais lenta e 4G lento de 1,6 Mbps):
@@ -243,6 +257,7 @@ O texto dos tópicos é HTML limpo (`sanitize`): `<mark data-h>` liga a palavra 
 ## O que NUNCA vai para o repositório
 - Traduções protegidas sem licença (`data/licensed/` está no `.gitignore`)
 - Chaves de API e senhas (`.env`, `*.key`)
+- A chave privada de assinatura do APK (`*.pem`, `*.jks`, `*.keystore`): fica só com o dono e no segredo `LAMPADA_CHAVE_PEM`
 - Esboços pessoais e backups (`lampada-backup-*.json`, `*.pdf`). Os esboços vivem nos dados do app.
 
 ## Próximos passos sugeridos
