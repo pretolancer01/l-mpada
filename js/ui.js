@@ -1,0 +1,160 @@
+// Estado compartilhado e janelas usadas por várias telas.
+import * as store from './store.js';
+import * as bible from './bible.js';
+import * as outline from './outline.js';
+import { $, esc, openSheet, toast, hhmm } from './util.js';
+
+export const S = { settings: null, cats: [], favorites: [], history: [] };
+
+export async function loadState() {
+  S.settings = { theme: 'auto', version: 'BLIVRE', bibleFont: 19, pulpitFont: 28, pulpitTheme: 'dark', pos: { b: 42, c: 1 }, ...(await store.get('settings')) };
+  S.cats = await outline.categories();
+  S.favorites = (await store.get('favorites')) || [];
+  S.history = (await store.get('history')) || [];
+  applyTheme();
+}
+export const saveSettings = () => store.set('settings', S.settings);
+export function applyTheme() {
+  const t = S.settings.theme;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+}
+export const go = (hash) => { if (location.hash === '#' + hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
+
+// ---------- "Salvo agora" ----------
+let savedAt = null, tick = null;
+export function saveStatus(state) {
+  const el = $('#savestate'); if (!el) return;
+  if (!document.querySelector('.editor')) return clearSaveStatus();
+  if (state === 'saving') { el.textContent = 'Salvando…'; el.className = 'save ing'; return; }
+  if (state === 'error') { el.textContent = 'Erro ao salvar'; el.className = 'save err'; return; }
+  savedAt = new Date(); el.className = 'save ok'; el.textContent = 'Salvo agora';
+  clearInterval(tick);
+  tick = setInterval(() => { if (Date.now() - savedAt > 45000) { el.textContent = 'Salvo às ' + hhmm(savedAt); clearInterval(tick); } }, 5000);
+}
+export function clearSaveStatus() { const el = $('#savestate'); if (el) { el.textContent = ''; el.className = 'save'; } clearInterval(tick); }
+
+// ---------- Favoritos e histórico ----------
+export const favKey = (b, c, v, ver) => `${b}.${c}.${v}.${ver}`;
+export const isFav = (b, c, v, ver) => S.favorites.some((f) => favKey(f.ref.b, f.ref.c, f.ref.vs[0], f.versao) === favKey(b, c, v, ver));
+export async function toggleFav(b, c, v, ver) {
+  const k = favKey(b, c, v, ver);
+  const i = S.favorites.findIndex((f) => favKey(f.ref.b, f.ref.c, f.ref.vs[0], f.versao) === k);
+  if (i >= 0) S.favorites.splice(i, 1);
+  else S.favorites.unshift({ ref: { b, c, vs: [v] }, versao: ver, sigla: bible.fmtRef({ b, c, vs: [v] }), at: new Date().toISOString() });
+  await store.set('favorites', S.favorites);
+  return i < 0;
+}
+export async function pushHistory(b, c, versao) {
+  S.history = [{ b, c, versao, at: new Date().toISOString() }, ...S.history.filter((h) => !(h.b === b && h.c === c))].slice(0, 60);
+  await store.set('history', S.history);
+}
+
+// ---------- Popup de versículo (esboço visível ao fundo) ----------
+export async function showVerse(ref, versao, sigla) {
+  versao = versao || S.settings.version;
+  const avail = await bible.available();
+  const body = document.createElement('div');
+  body.className = 'versepop';
+  const render = async (ver) => {
+    let vs = await bible.verses(ver, ref).catch(() => null);
+    let note = '';
+    if (!vs) { note = `<p class="muted small">${esc(ver)} não está instalada neste aparelho. Mostrando a Bíblia Livre.</p>`; vs = await bible.verses('BLIVRE', ref); ver = 'BLIVRE'; }
+    body.innerHTML = `<p class="vp-ref">${esc(sigla || bible.fmtRef(ref))} <span class="tag">${esc(ver)}</span></p>
+      <div class="vp-text">${(vs || []).map((v) => `${vs.length > 1 ? `<sup>${v.n}</sup>` : ''}${esc(v.t)}`).join(' ')}</div>${note}
+      <div class="row wrap"><label class="sel">Versão <select class="inp">${avail.map((id) => `<option ${id === ver ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
+      <button class="btn primary grow" data-open>Abrir na Bíblia</button></div>`;
+    $('select', body).onchange = (e) => render(e.target.value);
+    $('[data-open]', body).onclick = () => { s.close(); S.settings.pos = { b: ref.b, c: ref.c, hl: ref.vs[0] || 0 }; S.settings.version = ver; saveSettings(); go('biblia'); };
+  };
+  const s = openSheet({ title: sigla || bible.fmtRef(ref), body, cls: 'pop' });
+  await render(versao);
+  return s;
+}
+
+// ---------- Popup do destaque ----------
+export function showHighlight(o, h, { editable = false, onEdit, onRemove } = {}) {
+  const cat = S.cats.find((c) => c.id === h.categoria);
+  const rel = String(h.versiculosRelacionados || '').split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
+  const body = `<div class="hlpop">
+    <p><span class="chip" style="--c:${esc(h.cor)}">${esc(cat?.nome || 'Destaque')}</span>${h.falarSeDerTempo ? ' <span class="chip ghost">só se der tempo</span>' : ''}</p>
+    <p class="hl-trecho">“${esc(h.trecho)}”</p>
+    ${h.anotacao ? `<div class="hl-note">${esc(h.anotacao).replace(/\n/g, '<br>')}</div>` : '<p class="muted">Sem anotação ainda.</p>'}
+    ${rel.length ? `<p class="small muted">Versículos relacionados</p><div class="row wrap">${rel.map((r) => `<button class="ref big" data-rel="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+    ${editable ? '<div class="row end"><button class="btn ghost danger-t" data-rm>Remover destaque</button><button class="btn primary" data-ed>Editar</button></div>' : ''}</div>`;
+  const s = openSheet({ title: h.titulo || h.trecho, body, cls: 'pop' });
+  s.el.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-rel]');
+    if (r) { const ref = bible.parseRef(r.dataset.rel); if (ref) showVerse(ref, o.versao, r.dataset.rel); else toast('Referência não reconhecida'); }
+    if (e.target.closest('[data-ed]')) { s.close(); onEdit && onEdit(); }
+    if (e.target.closest('[data-rm]')) { s.close(); onRemove && onRemove(); }
+  });
+  return s;
+}
+
+// Liga cliques em destaques e referências dentro de um container
+export function bindPopups(container, getOutline, opts = {}) {
+  container.addEventListener('click', (e) => {
+    const ref = e.target.closest('.ref[data-ref], .ref[data-base]');
+    const mk = e.target.closest('mark[data-h]');
+    const o = getOutline();
+    if (ref) {
+      e.preventDefault();
+      if (ref.dataset.base !== undefined) { const r = bible.parseRef(o.textoBase); if (r) showVerse(r, o.versao, o.textoBase); return; }
+      const r = o.referencias.find((x) => x.id === ref.dataset.ref);
+      if (r) showVerse({ b: r.livro, c: r.capitulo, vs: r.versiculos }, r.versao, r.sigla);
+      else { const p = bible.parseRef(ref.textContent); if (p) showVerse(p, o.versao, ref.textContent); }
+      return;
+    }
+    if (mk) {
+      const sel = getSelection();
+      if (opts.editable && sel && !sel.isCollapsed) return; // usuário está selecionando texto
+      const h = o.destaques.find((x) => x.id === mk.dataset.h);
+      if (h) showHighlight(o, h, { editable: opts.editable, onEdit: () => opts.onEdit?.(h, mk), onRemove: () => opts.onRemove?.(h, mk) });
+      else if (opts.onOrphan) opts.onOrphan(mk);
+    }
+  });
+}
+
+// Pinta os destaques com as cores salvas
+export function paintMarks(container, o) {
+  for (const m of container.querySelectorAll('mark[data-h]')) {
+    const h = o.destaques.find((x) => x.id === m.dataset.h);
+    m.style.setProperty('--hc', h ? h.cor : '#ddd');
+    m.classList.toggle('opt', !!h?.falarSeDerTempo);
+  }
+}
+
+// ---------- Inserir versículo num esboço (a partir da Bíblia) ----------
+export async function insertIntoOutline(ref, versao) {
+  const list = (await outline.list()).filter((o) => !o.arquivado).slice(0, 25);
+  const sigla = bible.fmtRef(ref);
+  const body = document.createElement('div');
+  const step1 = () => {
+    body.innerHTML = `<p class="muted">Inserir <b>${esc(sigla)}</b> em qual esboço?</p>
+      <button class="item" data-new><b>+ Novo esboço de estudo</b></button>
+      ${list.map((o) => `<button class="item" data-o="${o.id}"><b>${esc(o.titulo || 'Sem título')}</b><small>${o.tipo === 'pulpito' ? 'Púlpito' : 'Estudo'} · ${esc(o.data || '')}</small></button>`).join('') || '<p class="muted">Nenhum esboço ainda.</p>'}`;
+  };
+  const step2 = (o) => {
+    const rows = [...outline.eachTopic(o.topicos)];
+    body.innerHTML = `<p class="muted">Em qual tópico de <b>${esc(o.titulo || 'Sem título')}</b>?</p>
+      ${rows.map(({ t, depth }, i) => `<button class="item" data-t="${t.id}" style="padding-left:${12 + depth * 18}px">${i + 1}. ${esc(outline.plain(t.texto).slice(0, 70) || '(tópico vazio)')}</button>`).join('')}
+      <button class="item" data-t="__new"><b>+ Novo tópico no final</b></button>`;
+    body.onclick = async (e) => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      const r = outline.addReference(o, ref, sigla, versao);
+      let t = b.dataset.t === '__new' ? null : outline.findTopic(o, b.dataset.t)?.t;
+      if (!t) { t = outline.newTopic(); o.topicos.push(t); }
+      t.texto = (t.texto ? t.texto.replace(/(<br>)+$/, '') + ' ' : '') + outline.refChip(r) + '&nbsp;';
+      await outline.save(o);
+      s.close(); toast(`${sigla} inserido em “${o.titulo || 'Sem título'}”`);
+    };
+  };
+  step1();
+  const s = openSheet({ title: 'Inserir no esboço', body });
+  body.onclick = async (e) => {
+    const nb = e.target.closest('[data-new]');
+    if (nb) { const o = outline.create('estudo'); await outline.save(o); step2(o); return; }
+    const b = e.target.closest('[data-o]'); if (!b) return;
+    step2(await outline.load(b.dataset.o));
+  };
+}

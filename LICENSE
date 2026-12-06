@@ -1,0 +1,31 @@
+MIT License
+
+Copyright (c) 2026 Lâmpada
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+O texto bíblico em data/bible/blivre.json NÃO está sob a licença MIT:
+Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles,
+Creative Commons Atribuição 4.0 Brasil (http://creativecommons.org/licenses/by/4.0/br/).
+
+O texto em data/bible/arc1911.json é a Almeida Revista e Corrigida (1911), de domínio
+público, com ortografia atualizada por RomuloCSR (CC0 1.0).
+O índice em data/index/ é derivado da Bíblia Livre (CC BY 4.0 BR) com o modelo
+intfloat/multilingual-e5-small (MIT).

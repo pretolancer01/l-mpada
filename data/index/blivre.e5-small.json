@@ -1,0 +1,11 @@
+{
+  "model": "Xenova/multilingual-e5-small",
+  "dim": 384,
+  "count": 31102,
+  "file": "blivre.e5-small.bin",
+  "version": "BLIVRE",
+  "quant": "int8 (x/127)",
+  "queryPrefix": "query: ",
+  "passagePrefix": "passage: ",
+  "createdAt": "2026-12-06T09:01:35.397Z"
+}

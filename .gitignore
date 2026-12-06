@@ -1,0 +1,16 @@
+# Dependências e caches
+node_modules/
+.cache/
+models/
+
+# NUNCA commitar: traduções protegidas, chaves, senhas, dados pessoais
+data/licensed/
+*.licensed.json
+.env
+.env.*
+*.key
+secrets*
+# Backups e esboços exportados do app (dados pessoais do pastor)
+lampada-backup-*.json
+esbocos/
+*.pdf

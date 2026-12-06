@@ -1,0 +1,15 @@
+{
+  "name": "lampada",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bíblia, plano de leitura e esboços de pregação — app web local-first em pt-BR.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "build-index": "node scripts/build-index.mjs data/bible/blivre.json"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "3.5.1"
+  },
+  "license": "MIT"
+}
