@@ -73,7 +73,7 @@ export async function readingPlan(view) {
     const doneCh = Object.keys(ps.done).length; const doneDays = days.filter((d) => plan.dayDone(ps, d)).length;
     const from = showAll ? 0 : Math.max(0, ti - 3), to = showAll ? days.length : Math.min(days.length, ti + 8);
     view.innerHTML = `<section class="plan">
-      <div class="row wrap"><select class="inp" data-plan>${plan.PLANS.map((x) => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <div class="row wrap"><select class="inp" data-plan>${[...new Set(plan.PLANS.map((x) => x.g))].map((g) => `<optgroup label="${esc(g)}">${plan.PLANS.filter((x) => x.g === g).map((x) => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>
         <label class="small">Início <input class="inp" type="date" data-start value="${esc(ps.start)}"></label></div>
       <div class="prog big"><i style="width:${((doneCh / totalCh) * 100).toFixed(1)}%"></i></div>
       <p class="small muted">${doneCh}/${totalCh} capítulos · ${doneDays}/${days.length} dias concluídos</p>
