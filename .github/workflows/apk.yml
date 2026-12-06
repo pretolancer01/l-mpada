@@ -1,0 +1,54 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  casca:
+    name: Casca Android (WebView)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION_NAME: '2.2'
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Compilar
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - name: Publicar casca (uso interno da montagem)
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk casca-android.apk
+          gh release delete casca-android -y --cleanup-tag || true
+          gh release create casca-android casca-android.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Casca Android (uso interno)" \
+            --notes "Arquivo intermediário usado para montar o APK completo. Para instalar o app, baixe o Lampada.apk da versão mais recente."
+
+      # APK completo assinado: só roda se o segredo LAMPADA_CHAVE_PEM existir
+      - name: Montar APK completo
+        env:
+          CHAVE: ${{ secrets.LAMPADA_CHAVE_PEM }}
+        if: env.CHAVE != ''
+        run: |
+          npm install --no-save --no-audit --no-fund @huggingface/transformers@3.5.1
+          M=modelo/Xenova/multilingual-e5-small; mkdir -p $M/onnx
+          for f in config.json tokenizer.json tokenizer_config.json special_tokens_map.json onnx/model_quantized.onnx; do
+            curl -fsSL -o $M/$f https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/$f
+          done
+          printf '%s' "$CHAVE" > /tmp/chave.pem
+          pip install cryptography
+          python3 scripts/montar-apk.py --casca casca-android.apk --transformers node_modules/@huggingface/transformers/dist \
+            --modelo $M --chave /tmp/chave.pem --saida dist/Lampada.apk
+          rm -f /tmp/chave.pem
+          TAG="android-v$VERSION_NAME.$VERSION_CODE"
+          gh release create "$TAG" dist/Lampada.apk --latest --title "Lâmpada para Android $VERSION_NAME ($VERSION_CODE)" \
+            --notes "Baixe o **Lampada.apk** abaixo e abra no celular. Funciona sem internet, com a IA local dentro do app."

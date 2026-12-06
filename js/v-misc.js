@@ -164,6 +164,7 @@ ou [{"abbrev":"gn","chapters":[["v1","v2"]]}, …]</pre></details></article>
       <label class="row small" style="margin-top:10px">Lembrar de fazer backup a cada
         <select class="inp" data-bkdays style="width:auto">${[[0, 'nunca'], [3, '3 dias'], [7, '7 dias'], [14, '14 dias'], [30, '30 dias']].map(([v, l]) => `<option value="${v}" ${+(S.settings.backupDays ?? 7) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></article>
 
+    <p class="card small only-native">No app Android, use o <b>backup criptografado</b> e escolha <b>Drive</b> na tela de compartilhar para guardar uma cópia. A sincronização automática com o Google Drive funciona na versão de navegador.</p>
     <article class="card" id="gdrive"><h3>Sincronização automática (Google Drive)</h3>
       <p class="small">Mantém celular e tablet iguais sozinho, usando uma <b>pasta oculta e privada do app no seu Google Drive</b>. Nenhum outro app ou pessoa vê esses dados.</p>
       <label class="check"><input type="checkbox" data-gon ${S.settings.gdriveOn ? 'checked' : ''}> Ativar sincronização automática</label>

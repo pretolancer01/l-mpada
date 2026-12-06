@@ -15,3 +15,14 @@ secrets*
 lampada-backup-*.json
 esbocos/
 *.pdf
+
+# chaves de assinatura (nunca commitar)
+*.pem
+*.p12
+*.jks
+*.keystore
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

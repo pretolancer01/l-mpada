@@ -1,12 +1,13 @@
 // Processo paralelo (Web Worker) do Lâmpada.
 // Aqui fica todo o trabalho pesado, longe da tela: Bíblia completa, busca por palavra,
 // índice de palavras-chave, índice semântico e o modelo de IA local. A interface nunca trava.
-import { norm, parseRef, fmtRef } from './text.js';
+import { norm, parseRef, fmtRef, BOOKS } from './text.js';
 import { THEMES } from './themes.js';
 import * as store from './store.js';
 
+const NATIVE = self.location?.hostname === 'appassets.androidplatform.net';
 export const MODEL = {
-  id: 'Xenova/multilingual-e5-small', lib: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1',
+  id: 'Xenova/multilingual-e5-small', lib: NATIVE ? new URL('../lib/transformers/transformers.min.js', import.meta.url).href : 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1',
   dtype: 'q8', queryPrefix: 'query: ', passagePrefix: 'passage: ',
   indexMeta: new URL('../data/index/blivre.e5-small.json', import.meta.url).href,
 };
@@ -193,10 +194,13 @@ let modelJob = null;
 function loadModel(report) {
   if (!modelJob) modelJob = (async () => {
     const lib = await import(MODEL.lib);
-    lib.env.allowLocalModels = false; // vem do Hugging Face na 1ª vez e fica no cache do navegador
+    if (NATIVE) { // APK: modelo e motor já vêm dentro do app, nada é baixado
+      Object.assign(lib.env, { allowLocalModels: true, allowRemoteModels: false, useBrowserCache: false, localModelPath: new URL('../models/', import.meta.url).href });
+      lib.env.backends.onnx.wasm.wasmPaths = new URL('../lib/transformers/', import.meta.url).href;
+    } else lib.env.allowLocalModels = false; // vem do Hugging Face na 1ª vez e fica no cache do navegador
     return lib.pipeline('feature-extraction', MODEL.id, {
       dtype: MODEL.dtype,
-      progress_callback: (p) => { if (p.status === 'progress' && p.file?.endsWith('.onnx')) report(`Baixando modelo local (só na 1ª vez)… ${Math.round(p.progress || 0)}%`); },
+      progress_callback: (p) => { if (p.status === 'progress' && p.file?.endsWith('.onnx')) report(NATIVE ? 'Carregando modelo local…' : `Baixando modelo local (só na 1ª vez)… ${Math.round(p.progress || 0)}%`); },
     });
   })();
   modelJob.catch(() => { modelJob = null; });
@@ -260,7 +264,64 @@ async function suggest({ phrase, n = 5, semantic = true }, report) {
   if (!cands) cands = [...scores].sort((a, b) => b[1] - a[1]).slice(0, 300).map(([id, s]) => ({ ...kw.refs[id], _id: id, score: s - weakVerse(kw.refs[id].t) * 0.5 }));
   cands.sort((a, b) => b.score - a.score);
   const items = pickDiverse(cands, n).map((c) => ({ ref: { b: c.b, c: c.c, vs: [c.v] }, sigla: fmtRef({ b: c.b, c: c.c, vs: [c.v] }), text: c.t, why: explain(c, ctx, mode === 'semantica' ? c.z : null) }));
+  report('Montando as explicações…');
+  await Promise.all(items.map(async (it) => { it.extra = await enrich(it, ctx); }));
   return { mode, note, items };
+}
+
+
+// ---------- Texto explicativo (só com dados do próprio app: nada é inventado) ----------
+const jcache = new Map();
+const getJSON = (rel) => {
+  const url = new URL(rel, import.meta.url).href;
+  if (!jcache.has(url)) { const j = fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }); j.catch(() => jcache.delete(url)); jcache.set(url, j); }
+  return jcache.get(url);
+};
+const pad = (b) => String(b + 1).padStart(2, '0');
+const lexChunk = (s) => s[0] + String(Math.floor(+s.slice(1, 5) / 100)).padStart(2, '0');
+function porPhrase(a) {
+  a = a.trim();
+  if (/^(Autor desconhecido|Autor anônimo)/.test(a)) { const r = a.includes(';') ? a.split(';').slice(1).join(';').trim() : ''; return 'por autor desconhecido' + (r ? ` (${r})` : ''); }
+  if (a.startsWith('Tradicionalmente ')) return 'segundo a tradição, por ' + a.slice(17);
+  if (a.startsWith('Vários autores:')) return 'por vários autores (' + a.slice(15).trim() + ')';
+  if (a.startsWith('Principalmente ')) return 'principalmente por ' + a.slice(15);
+  return 'por ' + a;
+}
+
+async function pickOriginal(b, c, v, themes) {
+  let words; try { words = (await getJSON(`../data/original/${pad(b)}.json`))[`${c}:${v}`]; } catch { return null; }
+  if (!words?.length) return null;
+  const en = themes.flatMap((t) => (THEMES[t.ti].en || '').split(/\s+/)).filter(Boolean);
+  const cands = [];
+  for (const w of words) {
+    const s = w[2]; if (/^H90/.test(s)) continue;
+    let lex; try { const L = await getJSON(`../data/original/lex/${lexChunk(s)}.json`); lex = L[s] || L[s.slice(0, 5)]; } catch {}
+    if (!lex) continue;
+    const [lemma, tr, gloss, , n] = lex;
+    if (!gloss || /^[A-Z]/.test(gloss) || n > 800) continue; // nomes próprios e palavras muito comuns (e, de, ele…)
+    const text = (gloss + ' ' + (w[3] || '')).toLowerCase();
+    const hit = en.some((k) => new RegExp('\\b' + k).test(text));
+    cands.push({ word: w[0], tr: w[1] || tr, lemma, strong: s.replace(/^([GH])0*/, '$1').replace(/[A-Z]$/, ''), gloss, n, hit });
+  }
+  if (!cands.length) return null;
+  cands.sort((a, b) => (b.hit - a.hit) || ((a.n < 3) - (b.n < 3)) || (a.n - b.n));
+  return { ...cands[0], heb: b < 39 };
+}
+
+async function enrich(item, ctx) {
+  const { b, c } = item.ref; const v = item.ref.vs[0];
+  const out = { contexto: '', original: null, veja: [] };
+  try {
+    const it = (await getJSON('../data/intro.json'))[b];
+    out.contexto = `${BOOKS[b].name}, escrito ${porPhrase(it.autor)}. Época: ${it.data.replace(/\.$/, '')}. Destinatários: ${it.para.replace(/\.$/, '')}. Tema: ${it.tema.replace(/\.$/, '')}.`;
+  } catch {}
+  try { out.original = await pickOriginal(b, c, v, ctx.themes || []); } catch {}
+  try {
+    const xs = String((await getJSON(`../data/xref/${pad(b)}.json`))[`${c}:${v}`] || '').split(';').filter(Boolean);
+    const seen = new Set();
+    for (const x of xs) { const r = parseRef(x); if (!r || (r.b === b && r.c === c)) continue; const k = r.b + '.' + r.c; if (seen.has(k)) continue; seen.add(k); out.veja.push(x); if (out.veja.length >= 3) break; }
+  } catch {}
+  return out;
 }
 
 // ---------- Índice gerado no próprio aparelho ----------
@@ -294,6 +355,8 @@ const handlers = {
   resetSemantic: async () => { sem = { state: 'idle', extractor: sem.extractor, vecs: null, dim: 0, err: '', from: '' }; return true; },
   buildIndex: (args, report) => buildDeviceIndex(report),
   stopBuild: async () => { stopBuild = true; return true; },
+  // Explicação para referências vindas de fora (ex.: IA em nuvem)
+  enrich: async ({ refs, phrase }) => { await buildKeyword(); const { ctx } = keywordScores(phrase || ''); return Promise.all(refs.map((ref) => enrich({ ref }, ctx))); },
   forget: async ({ id }) => { full.delete(id); normCache.delete(id); return true; },
   debugKeyword: async ({ phrase }) => {
     await buildKeyword(); const { scores, ctx } = keywordScores(phrase);

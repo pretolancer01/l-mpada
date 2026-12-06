@@ -1,9 +1,10 @@
+import { isNative, nativeShareText, keepAwake } from './native.js';
 // Esboços: lista, editor (estudo e púlpito), sugestão de versículo e Modo Púlpito.
 import * as outline from './outline.js';
 import * as bible from './bible.js';
 import * as sug from './suggest.js';
 import * as pdf from './pdf.js';
-import { S, go, saveStatus, clearSaveStatus, bindPopups, paintMarks, showVerse, saveSettings } from './ui.js';
+import { S, go, saveStatus, clearSaveStatus, bindPopups, paintMarks, showVerse, saveSettings, vnote } from './ui.js';
 import { $, $$, esc, debounce, openSheet, ask, promptText, toast, fmtDate, norm, copyText, shareFile, slug } from './util.js';
 
 // =====================================================================
@@ -577,13 +578,23 @@ export async function suggestSheet(o, initial, onPick) {
     items = out.items;
     const label = { semantica: 'IA local (sentido da frase, no aparelho)', palavras: 'Busca por palavras-chave e temas (reserva local)', nuvem: 'IA em nuvem (ligada por você)' }[out.mode] || '';
     status.innerHTML = `<span class="tag">${esc(label)}</span> ${out.note ? esc(out.note) : ''}`;
-    res.innerHTML = items.length ? items.map((it, i) => `<article class="sg-card">
+    res.innerHTML = items.length ? items.map((it, i) => { const x = it.extra || {}; const og = x.original; const mine = vnote(it.ref.b, it.ref.c, it.ref.vs[0]);
+      return `<article class="sg-card">
         <header><span class="ref big">${esc(it.sigla)}</span><span class="tag">${esc(it.versao)}</span></header>
-        <p class="sg-text">${esc(it.text)}</p><p class="sg-why">${esc(it.why)}</p>
-        <button class="btn primary" data-pick="${i}">Inserir ${esc(it.sigla)}</button></article>`).join('')
+        <p class="sg-text">${esc(it.text)}</p>
+        <div class="sg-exp"><p><b>Por que combina:</b> ${esc(it.why)}</p>
+          ${x.contexto ? `<p><b>Contexto:</b> ${esc(x.contexto)}</p>` : ''}
+          ${og ? `<p><b>No ${og.heb ? 'hebraico' : 'grego'}:</b> <i>${esc(og.tr)}</i> <span class="o" lang="${og.heb ? 'he' : 'grc'}">${esc(og.lemma)}</span> (${esc(og.strong)}), “${esc(og.gloss)}” <span class="muted">(sentido em inglês)</span>${og.n ? ` · aparece ${og.n} vez${og.n > 1 ? 'es' : ''} na Bíblia` : ''}.</p>` : ''}
+          ${x.veja?.length ? `<p><b>Veja também:</b> ${x.veja.map((r) => `<button class="ref" data-see="${esc(r)}">${esc(r)}</button>`).join(' ')}</p>` : ''}
+          ${mine?.nota ? `<p class="mynote"><b>Sua nota:</b> ${esc(mine.nota)}</p>` : ''}</div>
+        <div class="row wrap"><button class="btn primary" data-pick="${i}">Inserir ${esc(it.sigla)}</button><button class="btn ghost sm" data-cpx="${i}">Copiar explicação</button></div></article>`; }).join('')
       : '<p class="muted">Não encontrei versículos. Tente outras palavras.</p>';
   };
   res.addEventListener('click', (e) => {
+    const see = e.target.closest('[data-see]'); if (see) { const r = bible.parseRef(see.dataset.see); if (r) showVerse(r, o.versao, see.dataset.see); return; }
+    const cp = e.target.closest('[data-cpx]');
+    if (cp) { const it = items[+cp.dataset.cpx]; const x = it.extra || {}; const og = x.original;
+      return copyText([`${it.sigla} — ${it.text}`, `Por que combina: ${it.why}`, x.contexto && `Contexto: ${x.contexto}`, og && `No ${og.heb ? 'hebraico' : 'grego'}: ${og.tr} (${og.lemma}, ${og.strong}), “${og.gloss}”.`, x.veja?.length && `Veja também: ${x.veja.join(', ')}.`].filter(Boolean).join('\n')); }
     const b = e.target.closest('[data-pick]'); if (!b) return;
     s.close(); onPick(items[+b.dataset.pick]);
   });
@@ -715,13 +726,14 @@ export async function pulpit(view, id) {
   document.addEventListener('keydown', onKey);
   // Tela sempre acesa
   let lock = null;
+  keepAwake(true);
   const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
   const vis = () => { if (document.visibilityState === 'visible') wake(); };
   wake(); document.addEventListener('visibilitychange', vis);
 
   return () => {
     account(); clearInterval(iv); scroller.removeEventListener('scroll', sc); document.removeEventListener('keydown', onKey);
-    document.removeEventListener('visibilitychange', vis); try { lock?.release(); } catch {}
+    document.removeEventListener('visibilitychange', vis); try { lock?.release(); } catch {} keepAwake(false);
     document.body.classList.remove('immersive');
   };
 }
@@ -799,6 +811,7 @@ export function shareSummary(o) {
   const ta = s.el.querySelector('textarea');
   s.el.querySelector('[data-c]').onclick = () => copyText(ta.value);
   s.el.querySelector('[data-w]').onclick = async () => {
+    if (isNative && nativeShareText(o.titulo || 'Mensagem', ta.value)) return;
     try { if (navigator.share) { await navigator.share({ title: o.titulo || 'Mensagem', text: ta.value }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); // sem compartilhamento nativo: abre o WhatsApp
   };

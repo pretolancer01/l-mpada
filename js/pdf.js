@@ -1,3 +1,4 @@
+import { isNative, nativePrint } from './native.js';
 // Exportar esboço em PDF pelo diálogo de impressão do sistema ("Salvar como PDF").
 // limpo: sem popups/anotações. completo: anotações dos destaques e versículos ao final.
 import * as bible from './bible.js';
@@ -64,6 +65,7 @@ export async function buildPrint(o, mode, cats) {
 export async function printOutline(o, mode, cats) {
   const holder = document.getElementById('print');
   holder.innerHTML = await buildPrint(o, mode, cats);
+  if (isNative) return nativePrint((o.titulo || 'esboco') + (mode === 'completo' ? ' - completo' : ''));
   const sandboxed = (() => { try { return window.self !== window.top; } catch { return true; } })();
   if (sandboxed) return false;
   const t = document.title; document.title = (o.titulo || 'esboco') + (mode === 'completo' ? ' - completo' : '');

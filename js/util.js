@@ -1,3 +1,4 @@
+import { isNative, nativeCopy, nativeShareFile } from './native.js';
 // Utilidades gerais da interface (sem dependências externas)
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -126,6 +127,7 @@ export function promptText(title, { value = '', placeholder = '', ok = 'OK', mul
 }
 
 export async function copyText(t) {
+  if (isNative && nativeCopy(t)) { toast('Copiado'); return; }
   try { await navigator.clipboard.writeText(t); toast('Copiado'); }
   catch { toast('Não foi possível copiar aqui'); }
 }
@@ -134,6 +136,7 @@ export const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g,
 
 // Compartilha um arquivo (Android: Drive, Gmail, WhatsApp…) ou baixa, se o aparelho não permitir
 export async function shareFile(name, text, title = 'Lâmpada', type = 'application/json') {
+  if (isNative && nativeShareFile(name, type, String(text))) return 'shared';
   const file = new File([text], name, { type });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return 'shared'; }

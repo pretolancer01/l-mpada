@@ -46,7 +46,9 @@ export async function suggestCloud(phrase, conf) {
     const v = await bible.verses('BLIVRE', ref); if (!v || !v.length) continue;
     items.push({ ref, sigla: bible.fmtRef(ref), versao: 'BLIVRE', text: v.map((x) => x.t).join(' '), why: String(it.motivo || '').slice(0, 200) });
   }
-  return { mode: 'nuvem', items: items.slice(0, 5) };
+  const top = items.slice(0, 5);
+  try { const ex = await engine.call('enrich', { refs: top.map((i) => i.ref), phrase }); top.forEach((it, k) => { it.extra = ex[k]; }); } catch {}
+  return { mode: 'nuvem', items: top };
 }
 
 // ---------- Configurações ----------

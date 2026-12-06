@@ -1,3 +1,4 @@
+import { isNative } from './native.js';
 // Inicialização e navegação (rotas por #hash).
 import * as bible from './bible.js';
 import * as store from './store.js';
@@ -44,12 +45,13 @@ async function route() {
 async function boot() {
   await Promise.all([loadState(), bible.init()]);
   setLang(S.settings.lang || 'pt');
+  document.documentElement.classList.toggle('native', isNative);
   $('#boot')?.remove();
   import('./outline.js').then((m) => m.purgeTrash()).catch(() => {});
   // A Bíblia completa (para busca e IA) é preparada só quando o aparelho estiver ocioso; a leitura usa um livro por vez
   setTimeout(() => idle(() => sug.warmup()), 2000); // prepara busca e sugestões no processo paralelo
   // Google Drive: sincroniza ao abrir e depois de editar (se o pastor ativou e já entrou nesta sessão)
-  import('./gdrive.js').then((g) => {
+  if (!isNative) import('./gdrive.js').then((g) => {
     g.autoSync(3000);
     window.addEventListener('hashchange', () => g.autoSync());
     window.addEventListener('lampada:synced', async (e) => { await loadState(); toast(`Sincronizado com o Drive: ${e.detail.novos} novos, ${e.detail.atualizados} atualizados`); if (/^#(inicio|esbocos)?$/.test(location.hash)) route(); });
@@ -65,6 +67,7 @@ boot();
 
 // ---------- Atualizações (service worker) ----------
 function registerSW() {
+  if (isNative) return; // no APK tudo já vem dentro do app
   if (!('serviceWorker' in navigator) || !window.isSecureContext || window.self !== window.top) return;
   let wantReload = false; // só recarrega quando o usuário pediu a atualização (nunca no meio do uso)
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (wantReload) { wantReload = false; location.reload(); } });

@@ -370,3 +370,7 @@ input[type=color]{width:48px;height:40px;border:1px solid var(--line);border-rad
 
 .gchip{min-height:40px;border:0;margin:0 0 12px;cursor:pointer}.steps{padding-left:20px;line-height:1.5}.steps li{margin:4px 0}
 .edbar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+.sg-exp{font-size:14.5px;line-height:1.5;color:var(--ink);display:grid;gap:6px}.sg-exp p{margin:0}.sg-exp b{font-weight:700}.sg-exp .o{font-family:'Noto Serif Hebrew','Gentium Plus',Georgia,serif}.sg-exp .ref{font-size:13px}
+
+.only-native{display:none}.native .only-native{display:block}.native #gdrive,.native .gchip{display:none!important}
