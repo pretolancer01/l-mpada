@@ -5,11 +5,48 @@
   "start_url": "./#inicio",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#141311",
+  "background_color": "#1c1a17",
   "theme_color": "#1c1a17",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "description": "Bíblia, plano de leitura e esboços de pregação num só lugar.",
+  "shortcuts": [
+    {
+      "name": "Novo esboço",
+      "url": "./#esbocos",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Bíblia",
+      "url": "./#biblia"
+    }
   ]
 }

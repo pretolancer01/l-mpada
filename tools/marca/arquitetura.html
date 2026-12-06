@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{width:1200px;height:680px;padding:40px 44px;position:relative;background:#141311}
+h1{font:700 34px/1 Literata,serif;margin:0 0 6px}h1 i{font-style:normal;color:var(--flame)}
+.sub{color:var(--mute);font-size:16px;margin:0 0 26px}
+.b{position:absolute;border:1.5px solid #3a362f;border-radius:18px;padding:16px 18px;background:#1d1b17}
+.b.main{border-color:var(--flame);background:#221c15;box-shadow:0 0 0 4px rgba(255,122,26,.08)}
+.tag{display:inline-block;font:800 11px/1 Figtree;letter-spacing:.08em;padding:5px 8px;border-radius:6px;background:var(--flame);color:#1a120a;margin-bottom:9px}
+.tag.g{background:var(--gold)}.tag.p{background:#d6cfbf}.tag.b2{background:#8fb8ff}
+h3{margin:0 0 6px;font-size:19px}p{margin:0;font-size:14.5px;line-height:1.45;color:var(--mute)}
+ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:#d9d2c5;line-height:1.5}
+svg.ar{position:absolute;inset:0;width:1200px;height:680px;pointer-events:none}
+.lbl{position:absolute;font-size:13px;font-weight:700;color:var(--gold)}
+</style></head><body>
+<h1>Como as partes se conversam · <i>Lâmpada</i></h1>
+<p class="sub">Sem servidor próprio e sem conta: o app vive no aparelho, e o GitHub só entrega os arquivos.</p>
+<div class="b main" style="left:44px;top:132px;width:400px;height:270px">
+  <span class="tag">CELULAR E TABLET</span><h3>App instalável (PWA)</h3>
+  <ul><li><b>Esboços, destaques, plano</b>: no próprio aparelho (IndexedDB)</li><li><b>Offline</b>: service worker guarda app e Bíblia</li><li><b>Processo paralelo</b>: busca, temas e IA local sem travar a tela</li><li><b>Modo Púlpito</b>, PDF pelo sistema</li></ul>
+</div>
+<div class="b" style="left:520px;top:132px;width:300px;height:170px"><span class="tag p">GITHUB</span><h3>Repositório l-mpada</h3><p>Código, scripts e dados livres. Cada envio publica no GitHub Pages.</p></div>
+<div class="b" style="left:880px;top:132px;width:276px;height:250px"><span class="tag g">DADOS LIVRES</span><h3>Textos e estudo</h3>
+  <ul><li>Bíblia Livre (CC BY)</li><li>Almeida RC 1911 (dom. público)</li><li>Reina-Valera 1909 (CC0)</li><li>Referências: TSK (CC BY)</li><li>Grego/hebraico: STEPBible (CC BY)</li></ul></div>
+<div class="b" style="left:520px;top:400px;width:300px;height:150px"><span class="tag b2">UMA VEZ</span><h3>Modelo de IA (e5-small)</h3><p>Baixado do Hugging Face na 1ª sugestão (~118 MB) e guardado no aparelho.</p></div>
+<div class="b" style="left:44px;top:470px;width:400px;height:150px"><span class="tag p">VOCÊ ESCOLHE</span><h3>Backup e sincronização</h3><p>Arquivo (com senha, se quiser) enviado pelo Drive, Gmail ou WhatsApp e aberto no outro aparelho: o Lâmpada mescla.</p></div>
+<div class="b" style="left:880px;top:440px;width:276px;height:180px"><span class="tag p">OPCIONAL</span><h3>Versões licenciadas</h3><p>ACF, ARA, NTLH, NVI: arquivo ou API autorizada, guardados só no aparelho. Nunca no repositório.</p></div>
+<svg class="ar" viewBox="0 0 1200 680"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5 0 10z" fill="#ffd43b"/></marker></defs>
+ <g fill="none" stroke="#ffd43b" stroke-width="2" marker-end="url(#m)">
+  <path d="M520 220 H452"/>
+  <path d="M880 230 H828"/>
+  <path d="M520 470 C480 470 470 420 452 400"/>
+  <path d="M244 470 V410"/>
+  <path d="M880 520 C700 640 520 640 452 420" stroke-dasharray="6 6"/>
+ </g></svg>
+<div class="lbl" style="left:458px;top:196px">GitHub Pages</div>
+<div class="lbl" style="left:832px;top:206px">dados</div>
+<div class="lbl" style="left:252px;top:428px">mescla</div>
+</body></html>

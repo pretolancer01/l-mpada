@@ -1,0 +1,7 @@
+@font-face{font-family:'Literata';src:url(../../fonts/literata.woff2) format('woff2');font-weight:200 900}
+@font-face{font-family:'Figtree';src:url(../../fonts/figtree.woff2) format('woff2');font-weight:300 900}
+:root{--bg:#141311;--bg2:#1e1c19;--card:#211f1b;--line:#3a362f;--ink:#f4f1ea;--mute:#b3ab9d;--flame:#ff7a1a;--gold:#ffd43b;--paper:#f6f1e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.serif{font-family:Literata,Georgia,serif}
+.chip{display:inline-flex;align-items:center;height:38px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;font-size:17px;color:#e7e1d6;background:rgba(255,255,255,.02)}

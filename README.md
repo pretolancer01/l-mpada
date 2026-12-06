@@ -1,19 +1,69 @@
-# Lâmpada
+<div align="center">
 
-> “Lâmpada para os meus pés é a tua palavra” (Sl 119:105)
+<img src="docs/imagens/banner.png" alt="Lâmpada: Bíblia, plano de leitura e esboços de pregação, do estudo ao púlpito" width="100%">
 
-Bíblia, plano de leitura e esboços de pregação num só lugar. É um app web em português do Brasil, feito primeiro para o celular e que também funciona no tablet. Ele guarda tudo no próprio aparelho e funciona offline. Não tem rede social, feed nem comentários: o foco é estudar e pregar.
+<br>
+
+![Versão](https://img.shields.io/badge/versão-2.0-ff7a1a?labelColor=1c1a17)
+![App instalável](https://img.shields.io/badge/app-instalável%20(PWA)-ffd43b?labelColor=1c1a17)
+![Offline](https://img.shields.io/badge/funciona-sem%20internet-ff7a1a?labelColor=1c1a17)
+![IA local](https://img.shields.io/badge/IA-no%20próprio%20celular-f6f1e6?labelColor=1c1a17)
+![Licença](https://img.shields.io/badge/código-MIT-f6f1e6?labelColor=1c1a17)
+
+**[Abrir o app](https://pretolancer01.github.io/l-mpada/)** ·
+[Como usar](docs/GUIA-DE-USO.md) ·
+[Arquitetura](#desempenho-e-offline) ·
+[Dados e licenças](#dados-de-estudo) ·
+[Próximos passos](#próximos-passos-sugeridos)
+
+</div>
+
+---
+
+## Sobre
+
+O **Lâmpada** junta, num só lugar, o que o pastor usa para preparar e pregar:
+
+- **a Bíblia**, com versões livres, busca, favoritos, referências cruzadas e o original grego e hebraico;
+- **o plano de leitura**, com o progresso por dia e por capítulo;
+- **os esboços**, de estudo e de púlpito, com destaques que guardam uma mini-anotação e siglas que abrem o versículo por cima do texto;
+- **o Modo Púlpito**, com letra grande, tópico atual em destaque, cronômetro discreto e tempo-alvo.
+
+Tudo fica no aparelho e funciona sem internet. Não tem rede social, feed nem anúncios: o foco é estudar e pregar.
+
+> “Lâmpada para os meus pés é a tua palavra, e luz para o meu caminho.” Salmo 119:105
+
+<img src="docs/imagens/recursos.png" alt="Recursos do Lâmpada" width="100%">
+
+## Telas
+
+<table>
+<tr>
+<td align="center"><img src="docs/imagens/telas/inicio.png" width="200"><br><sub><b>Início</b><br>esboços recentes, leitura e plano</sub></td>
+<td align="center"><img src="docs/imagens/telas/editor.png" width="200"><br><sub><b>Editor de esboço</b><br>texto-base só com a sigla</sub></td>
+<td align="center"><img src="docs/imagens/telas/destaque.png" width="200"><br><sub><b>Destaque com anotação</b><br>abre num toque, X volta ao ponto</sub></td>
+<td align="center"><img src="docs/imagens/telas/pulpito.png" width="200"><br><sub><b>Modo Púlpito</b><br>tópico atual, tempo-alvo, ensaio</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/imagens/telas/sugerir.png" width="200"><br><sub><b>Sugerir versículo</b><br>IA local, sem enviar o esboço</sub></td>
+<td align="center"><img src="docs/imagens/telas/biblia.png" width="200"><br><sub><b>Bíblia</b><br>versões livres, busca, favoritos</sub></td>
+<td align="center"><img src="docs/imagens/telas/original.png" width="200"><br><sub><b>Grego e hebraico</b><br>palavra por palavra, com Strong</sub></td>
+<td align="center"><img src="docs/imagens/telas/agenda.png" width="200"><br><sub><b>Agenda e séries</b><br>próximas pregações</sub></td>
+</tr>
+</table>
+
+<sub>Capturas geradas automaticamente num celular virtual (<code>tools/marca/capturas.py</code>), com dados de exemplo.</sub>
 
 ## O que já faz
 
 | Tela | Recursos |
 |---|---|
-| **Início** | Últimos esboços, leitura recente, plano do dia, atalhos para novo esboço |
-| **Bíblia** | Livro/capítulo/versão, fonte ajustável, busca por referência (`Jo 3:16`, `tg 2.19`, `1 Jo 4`) e por palavra, favoritos, histórico, comparar versões, inserir versículo no esboço com um toque |
+| **Início** | Últimos esboços, leitura recente, plano do dia, lembrete de backup, atalhos para novo esboço |
+| **Bíblia** | Livro/capítulo/versão, fonte ajustável, busca por referência (`Jo 3:16`, `tg 2.19`, `1 Jo 4`) e por palavra, favoritos, histórico, comparar versões, referências cruzadas, grego/hebraico, inserir no esboço |
 | **Plano** | Bíblia em 1 ano, NT em 90 dias, Salmos e Provérbios em 60 dias; progresso por dia e por capítulo |
-| **Esboços** | Lista por data, tema, igreja, série e texto-base; criar, editar, duplicar, arquivar, excluir e buscar |
-| **Editor** | Título, texto-base, data, igreja, tema, série; tópicos e sub-tópicos reordenáveis; salvamento automático com “Salvo agora” |
-| **Modo Púlpito** | Tela limpa, fonte grande, claro/escuro, tópico atual destacado, rolagem suave, cronômetro discreto, tela sempre acesa, pedal ou teclado (setas, PageUp/PageDown) e botão para ocultar o que é “só se der tempo” |
+| **Esboços** | Busca, filtros (livro, igreja, etiqueta, período), agenda e séries, biblioteca de ilustrações, arquivados e lixeira |
+| **Editor** | Modelos de esboço, tópicos e sub-tópicos reordenáveis, destaques, referências, sugerir versículo, tempo-alvo, etiquetas, salvamento automático (“Salvo agora”) |
+| **Modo Púlpito** | Letra grande, claro/escuro, tópico atual, rolagem suave, cronômetro com tempo-alvo, tempo por tópico, modo ensaio, texto-base em tela cheia, tela sempre acesa |
 
 ### Novidades (v2)
 - **Púlpito:**

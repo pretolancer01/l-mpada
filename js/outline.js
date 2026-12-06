@@ -115,7 +115,7 @@ export function summarize(html, maxWords = 14) {
     for (const n of [...node.childNodes]) {
       if (n.nodeType === 3) {
         if (cut) continue;
-        const s = n.textContent; const m = s.match(/^[\s\S]*?[.!?;:](?=\s|$)/);
+        const s = n.textContent; const m = s.match(/^[\s\S]*?[.!?;](?=\s|$)/); // ':' não encerra a frase (ex.: "Abraão: obedeceu…")
         let take = m ? m[0] : s;
         const ws = take.split(/\s+/).filter(Boolean);
         if (words + ws.length > maxWords) { take = ws.slice(0, Math.max(1, maxWords - words)).join(' ') + '…'; cut = true; }

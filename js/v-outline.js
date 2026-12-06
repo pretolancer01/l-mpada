@@ -136,7 +136,9 @@ function seriesSheet(done) {
 // ----- Biblioteca de ilustrações (e demais destaques) -----
 export function libraryItems(all) {
   const map = new Map();
+  const ids = new Set(all.map((o) => o.id));
   for (const o of all) {
+    if (o.estudoOrigemId && ids.has(o.estudoOrigemId)) continue; // cópia de púlpito: conta só o estudo original
     const present = new Set(outline.presentIds(o).hs);
     for (const h of o.destaques || []) {
       if (!present.has(h.id) || !(h.titulo || h.anotacao)) continue;
