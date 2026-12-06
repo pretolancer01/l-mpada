@@ -67,14 +67,14 @@ node scripts/convert-bible.mjs entrada.json TB "Tradução Brasileira" "Domínio
 Não há etapa de build. São arquivos estáticos.
 
 ```bash
-git clone https://github.com/SEU-USUARIO/lampada.git
-cd lampada
+git clone https://github.com/pretolancer01/l-mpada.git
+cd l-mpada
 npm start              # abre em http://localhost:8080
 ```
 
 **Publicar no celular (GitHub Pages, grátis):**
 1. No repositório: *Settings › Pages › Source: Deploy from a branch › Branch: `main` / `(root)` › Save*.
-2. Em 1 ou 2 minutos o app fica em `https://SEU-USUARIO.github.io/lampada/`.
+2. Em 1 ou 2 minutos o app fica em `https://pretolancer01.github.io/l-mpada/`.
 3. Abra esse endereço no celular e escolha **Adicionar à tela inicial**. O app abre em tela cheia e funciona offline (service worker em `sw.js`).
 4. Com internet, abra *Ajustes › IA local › Testar modelo* uma vez para baixar o modelo.
 
