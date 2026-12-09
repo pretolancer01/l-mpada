@@ -2,6 +2,7 @@
 // Usado pela busca de reserva (sem modelo) e para explicar as sugestões.
 // Palavras sem acento. Edite à vontade: é só dado.
 export const THEMES = [
+  { nome: 'jejum', en: 'fast fasting humble', p: 'jejum jejuar jejuou jejuei jejuamos jejuando humilhar afligir alma pano saco cinza', s: ['Mt 6:17', 'Is 58:6', 'Jl 2:12', 'At 13:3', 'Ed 8:23', 'Dn 9:3', 'Ne 1:4', 'Et 4:16'] },
   { nome: 'fé', en: 'believe faith trust', p: 'fe crer creu cre creem crede confianca confiar acreditar duvida incredulidade', s: ['Hb 11:1', 'Hb 11:6', 'Rm 10:17', 'Ef 2:8', 'Mc 9:23'] },
   { nome: 'fé e obras', en: 'work deed faith dead', p: 'obras obra fe morta praticar praticantes ouvintes demonios', s: ['Tg 2:17', 'Tg 2:19', 'Tg 2:26', 'Tg 1:22', 'Ef 2:10'] },
   { nome: 'graça', en: 'grace gift favour', p: 'graca favor imerecido dom presente gratuitamente', s: ['Ef 2:8', 'Rm 3:24', 'Tt 2:11', '2Co 12:9', 'Rm 5:20'] },

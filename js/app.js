@@ -20,13 +20,14 @@ const ROUTES = {
   ajustes: { title: 'Ajustes', tab: 'ajustes', run: vm.settings },
   esboco: { title: 'Esboço', tab: 'esbocos', run: vo.editor, back: 'esbocos' },
   pulpito: { title: 'Modo Púlpito', tab: 'esbocos', run: vo.pulpit },
+  palavra: { title: 'Palavra para hoje', tab: 'inicio', run: (v, a) => import('./v-palavra.js').then((m) => m.render(v, a)), back: 'inicio' },
 };
 
 let cleanup = null;
 async function route() {
   while (sheetOpen()) closeTopSheet(true);
   const raw = (location.hash || '#inicio').slice(1);
-  const m = raw.match(/^(esboco|pulpito)-(.+)$/);
+  const m = raw.match(/^(esboco|pulpito|palavra)-(.+)$/);
   const name = m ? m[1] : (ROUTES[raw] ? raw : 'inicio');
   const r = ROUTES[name];
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }

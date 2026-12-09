@@ -29,6 +29,11 @@ export async function home(view) {
     ${bk.due && outsAll.length ? `<div class="card warn bkwarn"><p><b>${bk.last ? `Seu último backup foi há ${bk.days} dias.` : 'Você ainda não fez backup dos esboços.'}</b> Eles ficam só neste aparelho.</p><div class="row wrap"><button class="btn primary sm" data-backup>Fazer backup</button><button class="btn ghost sm" data-later>Depois</button></div></div>` : ''}
     ${gdrive.configured() && !gdrive.hasToken() ? '<button class="chip ghost gchip" data-gsync>Google Drive: toque para sincronizar</button>' : ''}
     <div class="quick"><button class="btn primary big" data-new="estudo">＋ Novo esboço de estudo</button><button class="btn big" data-new="pulpito">＋ Novo de púlpito</button></div>
+    <article class="card pl-home"><h3>Palavra para hoje</h3>
+      <p class="small muted">Um tema ou o que você está vivendo: a Lâmpada traz o texto, o contexto e perguntas para conversar.</p>
+      <form class="pl-form" data-plh autocomplete="off"><input class="inp" name="q" maxlength="200" placeholder="Ex.: gratidão, família, ansiedade…" aria-label="Tema da palavra"><button class="btn primary">Buscar</button></form>
+      <div class="row wrap pl-temas">${['gratidão', 'família', 'esperança', 'perdão'].map((t) => `<button class="chip" data-plt="${t}">${t}</button>`).join('')}</div>
+    </article>
     <div class="cards">
       <article class="card"><h3>Últimos esboços</h3>
         ${outs.map((o) => `<button class="item" data-o="${o.id}"><b>${esc(o.titulo || 'Sem título')}</b><small><span class="badge ${o.tipo}">${o.tipo === 'pulpito' ? 'Púlpito' : 'Estudo'}</span> ${esc(fmtDate(o.data))}${o.textoBase ? ' · ' + esc(o.textoBase) : ''}</small></button>`).join('') || '<p class="muted">Seus esboços aparecem aqui.</p>'}
@@ -42,6 +47,8 @@ export async function home(view) {
         <div class="row wrap">${today.capitulos.map((x) => `<button class="chip-ch ${ps.done[plan.key(x)] ? 'done' : ''}" data-read="${x.b}.${x.c}">${esc(bible.BOOKS[x.b].abbr)} ${x.c}</button>`).join('')}</div>
         <button class="btn ghost sm" data-go="plano">Ver plano</button></article>
     </div></section>`;
+  view.addEventListener('submit', (e) => { const f = e.target.closest('[data-plh]'); if (!f) return; e.preventDefault(); const q = f.q.value.trim(); if (q) go('palavra-' + encodeURIComponent(q)); });
+  view.addEventListener('click', (e) => { const t = e.target.closest('[data-plt]'); if (t) go('palavra-' + encodeURIComponent(t.dataset.plt)); });
   view.onclick = async (e) => {
     const n = e.target.closest('[data-new]'); if (n) return newOutline(n.dataset.new);
     if (e.target.closest('[data-backup]')) { const r = await shareFile(`lampada-backup-${todayISO()}.json`, JSON.stringify(await backup.snapshot()), 'Backup do Lâmpada'); if (r === 'shared' || r === 'download') { await backup.markDone(); toast('Backup feito ✓'); home(view); } return; }

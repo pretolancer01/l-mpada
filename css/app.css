@@ -384,3 +384,20 @@ input[type=color]{width:48px;height:40px;border:1px solid var(--line);border-rad
 .inst-seta{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:44px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5);animation:inst-pula 1s ease-in-out infinite}
 @keyframes inst-pula{50%{transform:translate(-50%,10px)}}
 @media (prefers-reduced-motion:reduce){.inst-seta{animation:none}}
+
+.palavra{display:grid;gap:14px;padding-bottom:24px}
+.pl-intro{margin:0;color:var(--muted)}
+.pl-form{display:flex;gap:8px}.pl-form .inp{flex:1;min-width:0}
+.pl-temas{gap:6px}.pl-temas .chip{font-size:14px}
+.pl-res{display:grid;gap:14px}
+.pl-kicker{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pl-verso{margin:0 0 12px;font-family:Literata,Georgia,serif;font-size:21px;line-height:1.45}
+.pl-verso.sm{font-size:18px}
+.pl-verso cite{display:block;margin-top:8px;font-family:inherit;font-size:14px;font-style:normal;color:var(--muted)}
+.pl-main h4{margin:10px 0 4px;font-size:14px;color:var(--muted)}
+.pl-trecho{font-family:Literata,Georgia,serif;font-size:16px;line-height:1.6;margin:0 0 12px}
+.pl-trecho span{opacity:.75}.pl-trecho span.on{opacity:1;font-weight:600}.pl-trecho sup{font-size:10px;margin-right:2px;opacity:.7}
+.pl-perg{margin:0;padding-left:20px;display:grid;gap:8px;font-size:16px;line-height:1.45}
+.pl-mais{padding:8px 0;border-top:1px solid var(--line,rgba(127,127,127,.2));font-size:15px;line-height:1.5}.pl-mais:first-of-type{border-top:0}
+.pl-acoes{gap:8px}
+.pl-home .pl-form{margin:8px 0}
